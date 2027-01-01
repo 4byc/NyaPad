@@ -1,12 +1,22 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using NyaPad.Core;
 
 namespace NyaPad.App;
 
 /// <summary>Small builders for what the pages are made of.</summary>
 static class Ui
 {
+    public static Color Color(Rgb c) => System.Windows.Media.Color.FromRgb(c.R, c.G, c.B);
+
+    public static Brush Brush(Rgb c)
+    {
+        var b = new SolidColorBrush(Color(c));
+        b.Freeze();
+        return b;
+    }
+
     public static TextBlock T(string text, double size = 13.5, Brush? fg = null, bool bold = false, double top = 0) => new()
     {
         Text = text,

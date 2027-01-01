@@ -14,16 +14,17 @@ sealed class PadView : FrameworkElement
     static readonly Typeface Font = new("Segoe UI Semibold");
 
     PadState state;
+    Rgb light;
 
     public PadView()
     {
         System.Windows.Automation.AutomationProperties.SetName(this, "Gambar controller");
     }
 
-    public void Show(PadState next)
+    public void Show(PadState next, Rgb color)
     {
-        if (next == state) return;
-        state = next;
+        if (next == state && color == light) return;
+        (state, light) = (next, color);
         InvalidateVisual();
     }
 
@@ -46,7 +47,7 @@ sealed class PadView : FrameworkElement
         dc.DrawGeometry(Theme.PadBody, Line, Body);
 
         // Touchpad with the light bar above it
-        dc.DrawRoundedRectangle(Theme.Accent2, null, new Rect(172, 66, 96, 4), 2, 2);
+        dc.DrawRoundedRectangle(light == default ? Theme.PadPart : Ui.Brush(light), null, new Rect(166, 65, 108, 6), 3, 3);
         dc.DrawRoundedRectangle(Fill(PadButtons.Touchpad), Line, new Rect(162, 74, 116, 58), 7, 7);
         dc.DrawRoundedRectangle(Fill(PadButtons.Share), Line, new Rect(144, 76, 9, 20), 4, 4);
         dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(287, 76, 9, 20), 4, 4);

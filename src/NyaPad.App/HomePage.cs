@@ -24,12 +24,15 @@ sealed class HomePage : IPage
     Mood? mood;
 
     readonly Action restart, openSetup;
+    readonly string? warning;
 
     public FrameworkElement View { get; }
 
-    public HomePage(Action restart, Action openSetup)
+    /// <param name="warning">Something from the start that stays true, such as settings that could not be read.</param>
+    public HomePage(Action restart, Action openSetup, string? warning = null)
     {
         (this.restart, this.openSetup) = (restart, openSetup);
+        this.warning = warning;
         action = Ui.Button("", () => onAction(), primary: true);
         action.HorizontalAlignment = HorizontalAlignment.Left;
         action.Margin = new Thickness(0, 12, 0, 0);
@@ -69,6 +72,7 @@ sealed class HomePage : IPage
         if (button is { } b) (action.Content, onAction) = b;
 
         var notices = new List<string>();
+        if (warning != null) notices.Add(warning);
         if (s.Problem is { } problem) notices.Add(problem);
         notices.AddRange(s.Rivals.Select(Conflict));
         notice.Text = string.Join("\n\n", notices);
@@ -76,7 +80,7 @@ sealed class HomePage : IPage
 
         padCard.Show(s.State == EngineState.Running);
         padCard.Opacity = s.Pad == null ? 0.45 : 1;
-        pad.Show(s.Input);
+        pad.Show(s.Input, s.Pad == null ? default : s.Light);
     }
 
     public static string Conflict(string program) =>

@@ -64,7 +64,7 @@ sealed class SetupPage : IPage
             };
             if (step == SetupStep.Done) done(false);
         }
-        pad?.Show(s.Input);
+        pad?.Show(s.Input, s.Light);
         if (missing != null) missing.Text = "Belum: " + string.Join("   ", test.Missing);
     }
 

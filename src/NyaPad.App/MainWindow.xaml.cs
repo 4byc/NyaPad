@@ -6,7 +6,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum Page { Home, Setup, Settings }
+enum Page { Home, Light, Setup, Settings }
 
 partial class MainWindow : Window
 {
@@ -30,7 +30,8 @@ partial class MainWindow : Window
         name.VerticalAlignment = VerticalAlignment.Center;
         Brand.Children.Add(name);
         AddNav(Nav, Page.Home, "\uE7FC", "Utama");
-        if (pages.ContainsKey(Page.Settings)) AddNav(NavBottom, Page.Settings, "\uE713", "Pengaturan");
+        AddNav(Nav, Page.Light, "\uEA80", "Lampu");
+        AddNav(NavBottom, Page.Settings, "\uE713", "Pengaturan");
 
         SourceInitialized += (_, _) => Theme.DarkTitleBar(this);
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh(), Dispatcher);

@@ -10,7 +10,7 @@ namespace NyaPad.App;
 static class Screenshots
 {
     static readonly PadState Pressed = new(PadButtons.Cross | PadButtons.Up | PadButtons.R1 | PadButtons.L3, -20000, 15000, 30000, 0, 12000, 32767);
-    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "PS4 Controller", "A", true), Battery: 80, Input: Pressed);
+    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "PS4 Controller", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2));
 
     static readonly Dictionary<string, EngineStatus> Samples = new()
     {
@@ -36,9 +36,12 @@ static class Screenshots
         }
     }
 
+    static readonly ProfileKeeper Sample = new(new ProfileStore(""), _ => { }, _ => { });
+
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
         [Page.Home] = new HomePage(() => { }, () => { }),
+        [Page.Light] = new LightPage(Sample),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
         [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, "", "0.1.0"),
     });
@@ -46,6 +49,18 @@ static class Screenshots
     static void Pages(string folder)
     {
         var window = Make(() => Ready);
+        foreach (var (name, light) in new Dictionary<string, LightSettings>
+        {
+            ["bawaan"] = new(),
+            ["pink"] = new() { Color = new(0xFF, 0x5F, 0xA2), Brightness = 70, Mode = LightMode.Breathing, LowBatteryWarning = true },
+            ["pelangi"] = new() { Mode = LightMode.Rainbow },
+        })
+        {
+            Sample.Change(p => p with { Light = light });
+            window.Open(Page.Light);
+            Picture(window, Path.Combine(folder, $"lampu-{name}.png"), 884, 601);
+            Picture(window, Path.Combine(folder, $"lampu-{name}-kecil.png"), 604, 441);
+        }
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);

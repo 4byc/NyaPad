@@ -22,6 +22,7 @@ partial class App : Application
     PadEngine? engine;
     TrayIcon? tray;
     MainWindow? window;
+    ProfileKeeper? profile;
     AppSettings settings = new();
 
     protected override void OnStartup(StartupEventArgs e)
@@ -71,11 +72,17 @@ partial class App : Application
 
         settings = AppSettings.Load(SettingsFile);
         engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write);
+        var store = new ProfileStore(Path.Combine(Data, "profil.json"));
+        profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
+        profile.Load();
+        if (store.Problem != null) log.Write(store.Problem);
+        new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
         var setup = new SetupPage(engine.Start, FinishSetup);
         window = new MainWindow(() => engine.Status, new()
         {
-            [Page.Home] = new HomePage(engine.Start, OpenSetup),
+            [Page.Home] = new HomePage(engine.Start, OpenSetup, store.Problem),
+            [Page.Light] = new LightPage(profile),
             [Page.Setup] = setup,
             [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, Data, version),
         });
@@ -159,6 +166,7 @@ partial class App : Application
     {
         log.Write($"Windows ditutup ({e.ReasonSessionEnding})");
         engine?.Stop();
+        profile?.Flush();
         if (window != null) window.Exiting = true;
         base.OnSessionEnding(e);
     }
@@ -166,6 +174,7 @@ partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         engine?.Stop();
+        profile?.Flush();
         tray?.Dispose();
         single?.Dispose();
         base.OnExit(e);
