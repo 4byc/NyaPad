@@ -141,6 +141,19 @@ enum OutputMode { Xbox, PlayStation, Native }
 - [ ] **Step 3:** Pilihan mode di halaman Kontrol dengan penjelasan satu kalimat. Saat diganti: "Kalau game sedang jalan, mungkin perlu dibuka ulang." Di mode Asli, pengaturan yang tidak berlaku dibuat redup dengan alasannya. Halaman Utama menampilkan mode yang sebenarnya.
 - [ ] **Step 4:** Commit: `feat: add PlayStation and native output modes`.
 
+### Task 8: Profil dan ganti otomatis (inti)
+
+- `ProfileEntry(Id, Name, Game, Profile)`, `ProfileSet(Selected, Items)`, `profiles.json`. `profil.json` lama menjadi profil Default dan tidak dihapus.
+- `ProfileKeeper`: `Select`, `Add`, `Rename`, `SetGame`, `Delete`, `Follow(nama proses)`. Tes: mulai, tutup, dua game, pilihan manual saat game jalan, hapus profil aktif, file rusak.
+
+### Task 9: Halaman Profil
+
+- Halaman `Profiles`, nama profil aktif di Home, Light, Controls, dan menu tray. Cek gambar dua bahasa.
+
+### Task 10: Lebih sedikit scroll dan animasi
+
+- Halaman muat di jendela biasa tanpa scroll ke bawah. Controls dibagi menjadi bagian yang digeser ke samping. Animasi singkat saat pindah halaman atau bagian, dan saat tombol ditekan. Animasi mati kalau animasi Windows dimatikan.
+
 ### Task 7: Bukti di hardware
 
 - [ ] **Step 1:** Pasang, lalu uji bersama pemilik dan catat di `docs/hasil-tahap-3.md`:

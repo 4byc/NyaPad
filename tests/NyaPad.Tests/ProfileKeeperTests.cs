@@ -8,9 +8,12 @@ public sealed class ProfileKeeperTests : IDisposable
     readonly List<Profile> applied = [];
     readonly List<string> log = [];
     readonly ProfileKeeper keeper;
-    string FilePath => Path.Combine(folder, "profil.json");
+    string FilePath => Path.Combine(folder, "profiles.json");
+    string OldPath => Path.Combine(folder, "profil.json");
+    ProfileSetStore Store => new(FilePath, OldPath);
+    Profile Saved => Store.Load().Items[0].Profile;
 
-    public ProfileKeeperTests() => keeper = new ProfileKeeper(new ProfileStore(FilePath), applied.Add, log.Add);
+    public ProfileKeeperTests() => keeper = new ProfileKeeper(Store, applied.Add, log.Add);
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
@@ -19,7 +22,7 @@ public sealed class ProfileKeeperTests : IDisposable
     [Fact]
     public void Loaded_profile_is_applied()
     {
-        new ProfileStore(FilePath).Save(Dimmer(Profile.Default));
+        new ProfileStore(OldPath).Save(Dimmer(Profile.Default));
         keeper.Load();
         Assert.Equal(90, keeper.Current.Light.Brightness);
         Assert.Equal([keeper.Current], applied);
@@ -37,14 +40,14 @@ public sealed class ProfileKeeperTests : IDisposable
         Assert.True(keeper.Unsaved);
 
         keeper.Flush();
-        Assert.Equal(80, new ProfileStore(FilePath).Load().Light.Brightness);
+        Assert.Equal(80, Saved.Light.Brightness);
         Assert.False(keeper.Unsaved);
     }
 
     [Fact]
     public void Reset_to_defaults_survives_a_restart()
     {
-        new ProfileStore(FilePath).Save(new Profile
+        new ProfileStore(OldPath).Save(new Profile
         {
             Output = OutputMode.PlayStation, Rumble = 10, Light = new() { Mode = LightMode.Rainbow }, Buttons = ButtonMap.Default.With(PadInput.L1, null),
             LeftStick = new() { DeadZone = 9 }, Touchpad = new() { Mouse = true }, Gyro = new() { Mode = GyroMode.Always },
@@ -53,7 +56,7 @@ public sealed class ProfileKeeperTests : IDisposable
         keeper.Change(_ => Profile.Default);
         keeper.Flush();
         Assert.Equal(Profile.Default, applied[^1]);
-        Assert.Equal(Profile.Default, new ProfileStore(FilePath).Load());
+        Assert.Equal(Profile.Default, Saved);
     }
 
     [Fact]
@@ -78,6 +81,180 @@ public sealed class ProfileKeeperTests : IDisposable
 
         Directory.Delete(FilePath);
         keeper.Flush();
-        Assert.Equal(90, new ProfileStore(FilePath).Load().Light.Brightness);
+        Assert.Equal(90, Saved.Light.Brightness);
+    }
+
+    [Fact]
+    public void Old_settings_become_the_default_profile_and_stay_on_disk()
+    {
+        new ProfileStore(OldPath).Save(Dimmer(Profile.Default));
+        keeper.Load();
+        Assert.True(keeper.Active.IsDefault);
+        keeper.Change(Dimmer);
+        keeper.Flush();
+        Assert.Equal(80, Saved.Light.Brightness);
+        Assert.Equal(90, new ProfileStore(OldPath).Load().Light.Brightness);
+    }
+
+    // 0 = default, 1 = "Tekken" for TekkenGame, 2 = "Sekiro" for sekiro; each with its own brightness
+    void LoadGames()
+    {
+        static Profile Light(int b) => new() { Light = new() { Brightness = b } };
+        Store.Save(new ProfileSet(0, [new(0, "", null, Light(100)), new(1, "Tekken", "TekkenGame", Light(10)), new(2, "Sekiro", "sekiro", Light(20))]));
+        keeper.Load();
+    }
+
+    int Bright => applied[^1].Light.Brightness;
+
+    [Fact]
+    public void Selected_profile_is_edited_and_remembered()
+    {
+        LoadGames();
+        keeper.Select(2);
+        keeper.Change(p => p with { Rumble = 7 });
+        keeper.Flush();
+        keeper.Load();
+        Assert.Equal((2, 7), (keeper.Active.Id, keeper.Current.Rumble));
+        Assert.Equal(100, keeper.Set.Find(0)!.Profile.Rumble);
+    }
+
+    [Fact]
+    public void New_profile_copies_the_active_one()
+    {
+        LoadGames();
+        keeper.Select(1);
+        keeper.Add("Desktop");
+        Assert.Equal((3, "Desktop", (string?)null, 10), (keeper.Active.Id, keeper.Active.Name, keeper.Active.Game, keeper.Current.Light.Brightness));
+        Assert.Equal(3, keeper.Set.Selected);
+    }
+
+    [Fact]
+    public void New_profiles_get_different_names()
+    {
+        keeper.Load();
+        keeper.Add("New");
+        keeper.Add("New");
+        Assert.Equal(["", "New", "New 2"], keeper.Set.Items.Select(i => i.Name));
+    }
+
+    [Fact]
+    public void Game_switches_the_profile_and_closing_it_switches_back()
+    {
+        LoadGames();
+        keeper.Follow(["explorer", "tekkengame"]);
+        Assert.Equal((1, 10), (keeper.Active.Id, Bright));
+        var count = applied.Count;
+        keeper.Follow(["tekkengame"]);
+        Assert.Equal(count, applied.Count); // nothing new to apply
+        keeper.Follow(["explorer"]);
+        Assert.Equal((0, 100), (keeper.Active.Id, Bright));
+        Assert.False(keeper.Unsaved); // switching is not a setting
+    }
+
+    [Fact]
+    public void First_game_keeps_its_profile_while_a_second_one_runs()
+    {
+        LoadGames();
+        keeper.Follow(["sekiro"]);
+        keeper.Follow(["sekiro", "TekkenGame"]);
+        Assert.Equal(2, keeper.Active.Id);
+        keeper.Follow(["TekkenGame"]);
+        Assert.Equal(1, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Choice_by_hand_during_a_game_stays()
+    {
+        LoadGames();
+        keeper.Follow(["sekiro"]);
+        keeper.Select(0);
+        keeper.Follow(["sekiro"]);
+        Assert.Equal(0, keeper.Active.Id);
+        keeper.Follow([]);
+        Assert.Equal(0, keeper.Active.Id);
+        keeper.Follow(["sekiro"]);
+        Assert.Equal(2, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Closing_a_game_whose_profile_was_chosen_by_hand_goes_to_the_default()
+    {
+        LoadGames();
+        keeper.Select(2); // for example to edit it before playing
+        keeper.Follow(["sekiro"]);
+        keeper.Follow([]);
+        Assert.Equal((0, 0), (keeper.Active.Id, keeper.Set.Selected));
+    }
+
+    [Fact]
+    public void Without_a_game_the_chosen_profile_stays()
+    {
+        LoadGames();
+        keeper.Select(2);
+        keeper.Follow(["explorer"]);
+        Assert.Equal(2, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Game_belongs_to_one_profile()
+    {
+        LoadGames();
+        keeper.SetGame(2, "TEKKENGAME");
+        Assert.Equal([null, null, "TEKKENGAME"], keeper.Set.Items.Select(i => i.Game));
+    }
+
+    [Fact]
+    public void Game_given_while_it_runs_switches_at_once()
+    {
+        LoadGames();
+        keeper.SetGame(1, "other");
+        keeper.Follow(["other"]);
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.SetGame(1, null);
+        keeper.Follow(["other"]);
+        Assert.Equal(0, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Deleting_the_active_profile_returns_to_the_default()
+    {
+        LoadGames();
+        keeper.Select(1);
+        keeper.Delete(1);
+        Assert.Equal((0, 0, 100), (keeper.Active.Id, keeper.Set.Selected, Bright));
+        Assert.Equal([0, 2], keeper.Set.Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public void Default_cannot_be_deleted_renamed_or_given_a_game()
+    {
+        LoadGames();
+        var before = keeper.Set;
+        keeper.Delete(0);
+        keeper.Rename(0, "x");
+        keeper.SetGame(0, "x");
+        Assert.Same(before, keeper.Set);
+    }
+
+    [Theory]
+    [InlineData("  Tekken 7 ", "Tekken 7")]
+    [InlineData("   ", "Tekken")]
+    public void Rename(string typed, string expected)
+    {
+        LoadGames();
+        keeper.Select(1);
+        keeper.Rename(1, typed);
+        Assert.Equal((expected, expected), (keeper.Set.Find(1)!.Name, keeper.Active.Name));
+    }
+
+    [Theory]
+    [InlineData("""{ "Selected": 9, "Items": null }""", 1)]
+    [InlineData("""{ "Selected": 9, "Items": [null, { "Id": 4, "Name": "", "Profile": null }, { "Id": 4 }] }""", 2)]
+    public void Odd_file_still_gives_a_default_profile(string json, int count)
+    {
+        File.WriteAllText(FilePath, json);
+        keeper.Load();
+        Assert.Equal(count, keeper.Set.Items.Count);
+        Assert.Equal((true, Profile.Default), (keeper.Active.IsDefault, keeper.Current));
     }
 }
