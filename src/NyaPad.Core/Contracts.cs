@@ -1,7 +1,7 @@
 namespace NyaPad.Core;
 
 /// <summary>A connected controller. Id is only valid while connected; InstanceId is the Windows device id.</summary>
-public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBluetooth);
+public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBluetooth, int Touchpads = 1);
 
 /// <summary>What games see: a virtual Xbox or PlayStation controller, or the real controller itself.</summary>
 public enum OutputMode { Xbox, PlayStation, Native }

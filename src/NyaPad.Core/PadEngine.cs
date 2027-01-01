@@ -88,6 +88,7 @@ public sealed class PadEngine(
         var roundStart = TimeSpan.Zero;
         uint? measured = null;
         var firstState = false;
+        var touched = false; // for the log
         var nextDelay = TimeSpan.Zero;
         var pads = new Dictionary<uint, PadInfo>();
         var lasting = parts.DamagedLedger is { } file
@@ -226,7 +227,7 @@ public sealed class PadEngine(
             pads[pad.Id] = pad;
             status = status with { Problem = lasting };
             ShowActive();
-            log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, {pad.InstanceId}");
+            log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, {pad.InstanceId}");
         };
         source.Disconnected += id =>
         {
@@ -246,6 +247,8 @@ public sealed class PadEngine(
                 delay.Add(ms);
                 total.Add(ms);
             }
+            if (state.Touch.Down && !touched) log?.Invoke("First touch on the touchpad");
+            touched |= state.Touch.Down;
             status = status with { Input = state };
         };
         source.Moved += (id, motion) =>

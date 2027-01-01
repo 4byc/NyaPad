@@ -173,7 +173,7 @@ public sealed unsafe class SdlPadSource : IPadSource
         }
         open[(uint)id] = new OpenPad { Handle = (nint)handle, ChangedAt = NowNs };
         var bluetooth = SDL_GetGamepadConnectionState(handle) == SDL_JoystickConnectionState.SDL_JOYSTICK_CONNECTION_WIRELESS;
-        Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth));
+        Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle)));
     }
 
     void Close(uint id)
