@@ -18,6 +18,8 @@ Install
 Use
 - Closing the window keeps NyaPad running in the small icon near the clock. Right-click it to exit.
 - Bahasa Indonesia, themes and "Start with Windows" are in Settings.
+- Disconnect (Home, or right-click the icon) turns a Bluetooth controller off; press PS to use it again.
+  Settings can do this by itself after 5 to 30 unused minutes.
 - Close DS4Windows or DSX while you use NyaPad.
 
 Update or remove

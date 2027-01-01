@@ -129,6 +129,9 @@ public sealed unsafe class SdlPadSource : IPadSource
             Problem?.Invoke(L.T("This controller's motion sensor can't be used.", "Sensor gerak controller ini tidak bisa dipakai."));
     }
 
+    public bool TurnOff(uint id) =>
+        open.TryGetValue(id, out var pad) && BluetoothAddress.Parse(SDL_GetGamepadSerial((SDL_Gamepad*)pad.Handle)) is { } address && BluetoothLink.Disconnect(address);
+
     public int? BatteryPercent(uint id)
     {
         if (!open.TryGetValue(id, out var pad)) return null;

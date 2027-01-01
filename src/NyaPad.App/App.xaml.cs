@@ -83,7 +83,7 @@ partial class App : Application
             engine?.Stop();
         };
 
-        engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write);
+        engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes) };
         var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
         profile.Load();
@@ -102,11 +102,11 @@ partial class App : Application
             openSetup = OpenSetup;
             return new()
             {
-                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, OpenControl), () => store.Problem),
+                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, engine.Disconnect, OpenControl), () => store.Problem),
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle),
             };
 
             void GoHome() => window!.Open(Page.Home);
@@ -134,6 +134,13 @@ partial class App : Application
             settings.Save(SettingsFile);
         }
 
+        void SetIdle(int minutes)
+        {
+            engine!.IdleOff = TimeSpan.FromMinutes(minutes);
+            settings = settings with { IdleMinutes = minutes };
+            settings.Save(SettingsFile);
+        }
+
         void SetTheme(string name)
         {
             if (name == Theme.Name) return;
@@ -149,7 +156,7 @@ partial class App : Application
         void NextTheme() => SetTheme(Theme.Names[(Theme.Names.ToList().IndexOf(Theme.Name) + 1) % Theme.Names.Count]);
 
         window.HiddenToTray += ShowTrayHint;
-        tray = new TrayIcon(ShowWindow, Exit, profile);
+        tray = new TrayIcon(ShowWindow, Exit, engine.Disconnect, profile);
         single!.OnShowRequested(ShowWindow);
         quitting = QuitRequest.Listen(() => Dispatcher.BeginInvoke(Exit));
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();

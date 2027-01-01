@@ -12,11 +12,13 @@ public sealed class PadEngine(
     static readonly TimeSpan LightInterval = TimeSpan.FromMilliseconds(50); // every color is a message to the controller
     static readonly TimeSpan TestLength = TimeSpan.FromMilliseconds(500);
     const byte TestStrength = 200;
+    const float HandMotion = 0.3f; // radians per second; a controller on a table turns much less
     static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(4); // Windows gives a program about 5 s at shutdown
 
     readonly EngineTiming timing = timing ?? EngineTiming.Default;
     volatile Profile profile = Profile.Default;
-    volatile bool testRumble;
+    volatile bool testRumble, disconnect;
+    long idleTicks; // 0 = never
     volatile EngineStatus status = new(EngineState.Stopped);
     Thread? thread;
     CancellationTokenSource stop = new();
@@ -25,6 +27,9 @@ public sealed class PadEngine(
 
     /// <summary>May be replaced at any time, from any thread. Takes effect right away.</summary>
     public Profile Profile { get => profile; set => profile = value; }
+
+    /// <summary>Switch a Bluetooth controller off when it is not used for this long. Zero is never.</summary>
+    public TimeSpan IdleOff { get => new(Interlocked.Read(ref idleTicks)); set => Interlocked.Exchange(ref idleTicks, value.Ticks); }
 
     public void Start()
     {
@@ -46,6 +51,9 @@ public sealed class PadEngine(
 
     /// <summary>Shakes the controller for a moment at the strength the profile allows.</summary>
     public void TestRumble() => testRumble = true;
+
+    /// <summary>Switches the active controller off if it is connected by Bluetooth. Its PS button turns it on again.</summary>
+    public void Disconnect() => disconnect = true;
 
     /// <summary>The controllers were shown again by hand after a failure.</summary>
     public void MarkRestored()
@@ -91,6 +99,9 @@ public sealed class PadEngine(
         var touched = false; // for the log
         var nextDelay = TimeSpan.Zero;
         var pads = new Dictionary<uint, PadInfo>();
+        var watches = new Dictionary<uint, IdleWatch>();
+        var idleOff = IdleOff;
+        disconnect = false;
         var lasting = parts.DamagedLedger is { } file
             ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the controller, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau controllermu tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
             : null;
@@ -182,6 +193,32 @@ public sealed class PadEngine(
             ShowLight();
         }
 
+        void TurnOffUnused()
+        {
+            if (idleOff != IdleOff)
+            {
+                // A new time counts from now, not from the last press
+                idleOff = IdleOff;
+                foreach (var w in watches.Values) w.Use(clock.Elapsed);
+            }
+            if (idleOff <= TimeSpan.Zero) return;
+            foreach (var (id, w) in watches)
+            {
+                if (!w.IsIdle(clock.Elapsed, idleOff)) continue;
+                w.Use(clock.Elapsed); // also the time until the next try
+                if (!pads[id].IsBluetooth || source.IsCharging(id)) continue;
+                log?.Invoke(source.TurnOff(id) ? $"Not used for {idleOff.TotalMinutes:0} minutes, turned off" : "Not used, but turning it off failed");
+            }
+        }
+
+        void TurnOffNow()
+        {
+            if (session.ActiveId is not { } id || !pads[id].IsBluetooth) return;
+            var done = source.TurnOff(id);
+            log?.Invoke(done ? "Turned off by the user" : "Turning the controller off failed");
+            if (!done) status = status with { Problem = L.T("The controller couldn't be turned off from here. Hold its PS button for about 10 seconds instead.", "Controller tidak bisa dimatikan dari sini. Tahan tombol PS-nya sekitar 10 detik.") };
+        }
+
         void ShowActive()
         {
             var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
@@ -225,6 +262,7 @@ public sealed class PadEngine(
                 return;
             }
             pads[pad.Id] = pad;
+            watches[pad.Id] = new IdleWatch(clock.Elapsed);
             touched = false;
             status = status with { Problem = lasting };
             ShowActive();
@@ -233,12 +271,14 @@ public sealed class PadEngine(
         source.Disconnected += id =>
         {
             session.OnDisconnected(id, clock.Elapsed);
+            watches.Remove(id);
             if (!pads.Remove(id)) return;
             ShowActive();
             log?.Invoke($"Disconnected, connections left: {pads.Count}");
         };
         source.StateChanged += (id, state, at) =>
         {
+            if (watches.TryGetValue(id, out var watch)) watch.See(state, clock.Elapsed);
             if (id != session.ActiveId) return;
             Send(id, state);
             var ms = (source.NowNs - at) / 1e6;
@@ -255,6 +295,7 @@ public sealed class PadEngine(
         };
         source.Moved += (id, motion) =>
         {
+            if (Math.Max(Math.Abs(motion.Yaw), Math.Abs(motion.Pitch)) > HandMotion && watches.TryGetValue(id, out var watch)) watch.Use(clock.Elapsed);
             if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
         };
         session.RumbleRequested += (id, large, small) =>
@@ -297,6 +338,12 @@ public sealed class PadEngine(
                     testEnds = clock.Elapsed + TestLength;
                 }
             }
+            if (disconnect)
+            {
+                disconnect = false;
+                TurnOffNow();
+            }
+            TurnOffUnused();
             if (testEnds <= clock.Elapsed)
             {
                 testEnds = null;

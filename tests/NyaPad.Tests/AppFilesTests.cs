@@ -14,6 +14,15 @@ public sealed class AppFilesTests : IDisposable
     }
 
     [Fact]
+    public void Idle_time_is_kept_and_odd_values_are_off()
+    {
+        new AppSettings(IdleMinutes: 15).Save(Settings);
+        Assert.Equal(15, AppSettings.Load(Settings).IdleMinutes);
+        new AppSettings(IdleMinutes: -3).Save(Settings);
+        Assert.Equal(0, AppSettings.Load(Settings).IdleMinutes);
+    }
+
+    [Fact]
     public void Settings_start_at_default() => Assert.Equal(new AppSettings(), AppSettings.Load(Settings));
 
     [Fact]

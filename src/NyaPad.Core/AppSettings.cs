@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace NyaPad.Core;
 
-public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight")
+public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0)
 {
+    /// <summary>After how many unused minutes a Bluetooth controller may be switched off; 0 is never.</summary>
+    public static readonly IReadOnlyList<int> IdleChoices = [0, 5, 10, 15, 30];
+
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     /// <summary>Damaged settings are kept next to the file as ".bad" and replaced by the defaults.</summary>
@@ -14,7 +17,8 @@ public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = fa
         {
             try
             {
-                if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) is { } settings) return settings;
+                if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) is { } settings)
+                    return IdleChoices.Contains(settings.IdleMinutes) ? settings : settings with { IdleMinutes = 0 };
             }
             catch (JsonException) { }
             File.Move(file, file + ".bad", overwrite: true);

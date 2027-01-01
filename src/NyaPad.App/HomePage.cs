@@ -16,13 +16,13 @@ interface IPage
 }
 
 /// <summary>What the home page can open.</summary>
-sealed record HomeLinks(Action Restart, Action Setup, Action<ControlSection> Control);
+sealed record HomeLinks(Action Restart, Action Setup, Action Disconnect, Action<ControlSection> Control);
 
 sealed class HomePage : IPage
 {
     readonly ContentControl nya = new() { Focusable = false, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock say = Ui.T("", 22, bold: true), headline = Ui.T("", 13.5, Theme.Accent2, top: 2);
-    readonly Button action;
+    readonly Button action, disconnect;
     readonly TextBlock notice = Ui.T("");
     readonly Border noticeCard;
     readonly FrameworkElement header;
@@ -54,14 +54,20 @@ sealed class HomePage : IPage
         action = Ui.Button("", () => onAction(), primary: true);
         (action.VerticalAlignment, action.Margin) = (VerticalAlignment.Center, new Thickness(16, 0, 0, 0));
 
+        disconnect = Ui.Button(L.T("Disconnect", "Putuskan"), links.Disconnect);
+        (disconnect.VerticalAlignment, disconnect.Margin) = (VerticalAlignment.Center, new Thickness(16, 0, 0, 0));
+        disconnect.ToolTip = L.T("Turns the controller off. Press PS to use it again.", "Mematikan controller. Tekan PS untuk memakainya lagi.");
+
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
         DockPanel.SetDock(action, Dock.Right);
+        DockPanel.SetDock(disconnect, Dock.Right);
         var drift = new TranslateTransform();
         var floating = new Border { Child = nya, RenderTransform = drift };
         Motion.Alive(floating, t => drift.Y = Math.Sin(t * 2.2) * 2.5);
         DockPanel.SetDock(floating, Dock.Left);
         row.Children.Add(floating);
         row.Children.Add(action);
+        row.Children.Add(disconnect);
         var text = Ui.Stack(say, headline);
         text.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(text);
@@ -109,6 +115,7 @@ sealed class HomePage : IPage
             _ => null,
         };
         action.Show(button != null);
+        disconnect.Show(s.Pad is { IsBluetooth: true });
         if (button is { } b) (action.Content, onAction) = b;
 
         var notices = new List<string>();

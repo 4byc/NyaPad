@@ -16,7 +16,7 @@ sealed class SettingsPage : IPage
     public ResetCard Reset { get; }
 
     /// <param name="restore">Stops the engine, shows every controller again, and returns what to tell the user.</param>
-    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version)
+    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version, int idleMinutes, Action<int> setIdle)
     {
         this.autostart = autostart;
         autostartBox = new CheckBox { Content = L.T("Start with Windows", "Jalan bersama Windows"), Style = (Style)Application.Current.FindResource("Check") };
@@ -41,6 +41,14 @@ sealed class SettingsPage : IPage
         var languageRow = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var b in languages) languageRow.Children.Add(b);
 
+        var idle = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var minutes in AppSettings.IdleChoices)
+        {
+            var b = new RadioButton { Content = minutes == 0 ? L.T("Never", "Jangan") : $"{minutes} min", IsChecked = minutes == idleMinutes, GroupName = "idle", Style = (Style)Application.Current.FindResource("Choice") };
+            b.Click += (_, _) => setIdle(minutes);
+            idle.Children.Add(b);
+        }
+
         var themes = new WrapPanel { Margin = new Thickness(0, 10, 0, -8) };
         foreach (var name in Theme.Names) themes.Children.Add(ThemeButton(name, () => setTheme(name)));
 
@@ -50,7 +58,8 @@ sealed class SettingsPage : IPage
             new Columns(Ui.Stack(
             Ui.Card(Ui.Stack(Ui.T(L.T("Theme", "Tema"), 15, bold: true), themes)),
             Ui.Card(Ui.Stack(Ui.T("Language / Bahasa", 15, bold: true), languageRow)),
-            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4)))), Ui.Stack(
+            Ui.Card(Ui.Stack(Ui.T(L.T("Turn off an unused controller", "Matikan controller yang tidak dipakai"), 15, bold: true), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle))), Ui.Stack(
+            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4))),
             Ui.Card(Ui.Stack(
                 Ui.T(L.T("Controller not showing up?", "Controller tidak terlihat?"), 15, bold: true),
                 Ui.T(L.T("This stops NyaPad and shows the controllers it was hiding.", "Ini menghentikan NyaPad dan memunculkan lagi controller yang disembunyikannya."), fg: Theme.Muted, top: 2),

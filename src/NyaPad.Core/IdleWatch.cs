@@ -1,0 +1,29 @@
+namespace NyaPad.Core;
+
+/// <summary>Knows how long a controller has not been used.</summary>
+public sealed class IdleWatch(TimeSpan start)
+{
+    // A resting stick trembles and may sit off the middle; neither is use
+    const int Moved = 3000, StickHeld = 8000, TriggerHeld = 3000;
+
+    TimeSpan used = start;
+    PadState last;
+    bool held;
+
+    public void See(in PadState s, TimeSpan now)
+    {
+        var holds = s.Buttons != 0 || s.Touch.Down || s.Second.Down
+            || s.LeftTrigger > TriggerHeld || s.RightTrigger > TriggerHeld
+            || Far(s.LeftX, 0, StickHeld) || Far(s.LeftY, 0, StickHeld) || Far(s.RightX, 0, StickHeld) || Far(s.RightY, 0, StickHeld);
+        var moved = Far(s.LeftX, last.LeftX, Moved) || Far(s.LeftY, last.LeftY, Moved) || Far(s.RightX, last.RightX, Moved) || Far(s.RightY, last.RightY, Moved);
+        if (holds || held || moved) (used, last) = (now, s);
+        held = holds;
+    }
+
+    /// <summary>Starts counting again.</summary>
+    public void Use(TimeSpan now) => used = now;
+
+    public bool IsIdle(TimeSpan now, TimeSpan limit) => !held && now - used >= limit;
+
+    static bool Far(int a, int b, int distance) => Math.Abs(a - b) > distance;
+}

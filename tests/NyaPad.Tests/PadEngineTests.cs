@@ -424,6 +424,81 @@ public sealed class PadEngineTests : IDisposable
         Wait(_ => source.Rumbles.Last() == (0, 0));
     }
 
+    [Fact]
+    public void Idle_bluetooth_controller_is_turned_off()
+    {
+        engine.IdleOff = TimeSpan.FromMilliseconds(150);
+        StartWithPad();
+        Wait(s => s.Pad == null);
+        Assert.Equal([1u], source.TurnedOff);
+    }
+
+    [Fact]
+    public void Controller_in_use_stays_on()
+    {
+        engine.IdleOff = TimeSpan.FromMilliseconds(150);
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.R1 }));
+        Thread.Sleep(500);
+        Assert.Empty(source.TurnedOff);
+    }
+
+    [Theory]
+    [InlineData(true, true, 150)]  // charging
+    [InlineData(false, false, 150)] // USB
+    [InlineData(true, false, 0)]   // setting off
+    public void Idle_controller_stays_on(bool bluetooth, bool charging, int ms)
+    {
+        engine.IdleOff = TimeSpan.FromMilliseconds(ms);
+        source.Charging = charging;
+        engine.Start();
+        source.Do(s => s.Connect(Pad with { IsBluetooth = bluetooth }));
+        Thread.Sleep(500);
+        Assert.Empty(source.TurnedOff);
+    }
+
+    [Fact]
+    public void Choosing_a_time_starts_counting_from_now()
+    {
+        StartWithPad();
+        Thread.Sleep(500);
+        engine.IdleOff = TimeSpan.FromMilliseconds(400);
+        Thread.Sleep(150);
+        Assert.Empty(source.TurnedOff);
+        Wait(s => s.Pad == null);
+    }
+
+    [Fact]
+    public void Disconnect_turns_the_controller_off()
+    {
+        StartWithPad();
+        engine.Disconnect();
+        Wait(s => s.Pad == null);
+        Assert.Equal([1u], source.TurnedOff);
+    }
+
+    [Fact]
+    public void Failed_disconnect_is_explained()
+    {
+        source.OffWorks = false;
+        StartWithPad();
+        engine.Disconnect();
+        Wait(s => s.Problem != null);
+        Assert.Contains("PS", engine.Status.Problem);
+        Assert.NotNull(engine.Status.Pad);
+    }
+
+    [Fact]
+    public void Failed_idle_turn_off_is_not_repeated_all_the_time()
+    {
+        source.OffWorks = false;
+        engine.IdleOff = TimeSpan.FromMilliseconds(200);
+        StartWithPad();
+        Thread.Sleep(700);
+        Assert.InRange(source.TurnedOff.Count, 1, 4);
+        Assert.Null(engine.Status.Problem);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -446,7 +521,15 @@ public sealed class PadEngineTests : IDisposable
         public void Rumble(uint id, byte large, byte small) => Rumbles.Enqueue((large, small));
         public int? BatteryPercent(uint id) => Battery;
         public readonly ConcurrentQueue<(uint Id, Rgb Color)> Lights = new();
-        public bool IsCharging(uint id) => false;
+        public volatile bool Charging, OffWorks = true;
+        public bool IsCharging(uint id) => Charging;
+        public readonly ConcurrentQueue<uint> TurnedOff = new();
+        public bool TurnOff(uint id)
+        {
+            TurnedOff.Enqueue(id);
+            if (OffWorks) Do(s => s.Lose(id));
+            return OffWorks;
+        }
         public void SetLight(uint id, Rgb color) => Lights.Enqueue((id, color));
         public void Dispose() => log.Enqueue("source gone");
     }

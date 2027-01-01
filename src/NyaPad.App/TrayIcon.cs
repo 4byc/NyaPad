@@ -7,12 +7,13 @@ sealed class TrayIcon : IDisposable
 {
     readonly Forms.NotifyIcon icon;
 
-    readonly Action open, exit;
+    readonly Action open, exit, disconnect;
+    bool canDisconnect;
     readonly ProfileKeeper profile;
 
-    public TrayIcon(Action open, Action exit, ProfileKeeper profile)
+    public TrayIcon(Action open, Action exit, Action disconnect, ProfileKeeper profile)
     {
-        (this.open, this.exit, this.profile) = (open, exit, profile);
+        (this.open, this.exit, this.disconnect, this.profile) = (open, exit, disconnect, profile);
         using var image = typeof(TrayIcon).Assembly.GetManifestResourceStream("nyapad.ico")!;
         icon = new Forms.NotifyIcon
         {
@@ -43,12 +44,15 @@ sealed class TrayIcon : IDisposable
                 profiles.DropDownItems.Add(new Forms.ToolStripMenuItem(p.Title.Replace("&", "&&"), null, (_, _) => profile.Select(p.Id)) { Checked = p.Id == profile.Active.Id });
         };
         menu.Items.Add(profiles);
+        var off = menu.Items.Add(L.T("Disconnect controller", "Putuskan controller"), null, (_, _) => disconnect());
+        menu.Opening += (_, _) => off.Enabled = canDisconnect;
         menu.Items.Add(L.T("Exit", "Keluar"), null, (_, _) => exit());
         icon.ContextMenuStrip = menu;
     }
 
     public void Show(EngineStatus status)
     {
+        canDisconnect = status.Pad is { IsBluetooth: true };
         var text = "NyaPad: " + StatusText.Headline(status);
         if (status is { Pad: not null, Battery: { } battery }) text += $" ({battery}%)";
         if (icon.Text != text) icon.Text = text;

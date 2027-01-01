@@ -21,5 +21,7 @@ public interface IPadSource : IDisposable
     int? BatteryPercent(uint id);
     bool IsCharging(uint id);
     void SetLight(uint id, Rgb color);
+    /// <summary>Switches a Bluetooth controller off. False when that didn't work.</summary>
+    bool TurnOff(uint id);
     void SetMotion(uint id, bool on);
 }

@@ -9,6 +9,7 @@ Use a DualShock 4 or DualSense in Windows games. NyaPad hides the real controlle
 - Three outputs: Xbox, PlayStation (a virtual DualShock 4) or Original (the controller as it is).
 - Buttons, sticks and triggers can be changed, with a check for stick drift.
 - Light color, rumble, gyro, and the touchpad as a mouse.
+- Turns off an unused Bluetooth controller to save battery (off until you choose a time in Settings), or right away with Disconnect.
 - Profiles, which can switch by themselves per program.
 - English, with Bahasa Indonesia in Settings.
 
