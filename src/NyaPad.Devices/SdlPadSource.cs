@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Nefarius.Utilities.DeviceManagement.Exceptions;
 using Nefarius.Utilities.DeviceManagement.PnP;
 using NyaPad.Core;
@@ -41,12 +42,14 @@ public sealed unsafe class SdlPadSource : IPadSource
         public readonly int[] Contacts = new int[2]; // number of the touch each finger made
         public int LastContact;
         public ulong MotionAt;
+        public bool LightLost; // SDL skips a color it sent less than 5 seconds ago
     }
 
     readonly Dictionary<uint, OpenPad> open = [];
 
     public event Action<PadInfo>? Connected;
     public event Action<uint>? Disconnected;
+    public event Action<uint>? Ready;
 
     /// <summary>Id, current state, and when SDL saw the change (same clock as <see cref="NowNs"/>).</summary>
     public event Action<uint, PadState, ulong>? StateChanged;
@@ -61,6 +64,7 @@ public sealed unsafe class SdlPadSource : IPadSource
     readonly Action<string>? log;
     readonly CancellationTokenSource closing = new();
     readonly List<Task> asking = [];
+    readonly ConcurrentQueue<uint> ready = new();
 
     /// <param name="log">May be called from another thread.</param>
     public SdlPadSource(Action<string>? log = null)
@@ -95,6 +99,13 @@ public sealed unsafe class SdlPadSource : IPadSource
             }
         }
 
+        while (ready.TryDequeue(out var now))
+        {
+            if (!open.TryGetValue(now, out var listening)) continue;
+            listening.LightLost = true;
+            Ready?.Invoke(now);
+        }
+
         foreach (var (id, pad) in open)
         {
             if (pad.ChangedAt != 0)
@@ -124,7 +135,10 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     public void SetLight(uint id, Rgb color)
     {
-        if (open.TryGetValue(id, out var pad)) SDL_SetGamepadLED((SDL_Gamepad*)pad.Handle, color.R, color.G, color.B);
+        if (!open.TryGetValue(id, out var pad)) return;
+        if (pad.LightLost) SDL_SetGamepadLED((SDL_Gamepad*)pad.Handle, color.R, color.G, (byte)(color.B ^ 1));
+        pad.LightLost = false;
+        if (!SDL_SetGamepadLED((SDL_Gamepad*)pad.Handle, color.R, color.G, color.B)) log?.Invoke($"Light not sent: {SDL_GetError()}");
     }
 
     public void SetMotion(uint id, bool on)
@@ -185,7 +199,11 @@ public sealed unsafe class SdlPadSource : IPadSource
         Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle)));
         if (!bluetooth) return;
         asking.RemoveAll(t => t.IsCompleted);
-        asking.Add(Task.Run(() => log?.Invoke(FullReports.Ask(path, closing.Token))));
+        asking.Add(Task.Run(() =>
+        {
+            log?.Invoke(FullReports.Ask(path, closing.Token));
+            ready.Enqueue((uint)id);
+        }));
     }
 
     void Close(uint id)

@@ -112,6 +112,7 @@ public sealed class PadEngine(
         var click = new TouchClick();
         var charging = false;
         var nextLight = TimeSpan.Zero;
+        var repeatLight = TimeSpan.Zero; // a controller can miss a command, and a steady light would never be sent again
 
         (uint Pad, byte Large, byte Small)? asked = null; // what the game wants now, before the strength setting
         void Rumble(uint id, byte large, byte small)
@@ -132,8 +133,9 @@ public sealed class PadEngine(
             nextLight = clock.Elapsed + LightInterval;
             if (session.Mode == OutputMode.Native || session.ActiveId is not { } id) return;
             var color = LightEffect.At(profile.Light, clock.Elapsed, status.Battery, charging);
-            if (sentLight == (id, color)) return;
+            if (sentLight == (id, color) && clock.Elapsed < repeatLight) return;
             sentLight = (id, color);
+            repeatLight = clock.Elapsed + timing.LightRepeat;
             source.SetLight(id, color);
             status = status with { Light = color };
         }
@@ -272,6 +274,12 @@ public sealed class PadEngine(
             status = status with { Problem = lasting };
             ShowActive();
             log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, {pad.InstanceId}");
+        };
+        source.Ready += id =>
+        {
+            if (id != session.ActiveId) return;
+            sentLight = null;
+            ShowLight();
         };
         source.Disconnected += id =>
         {

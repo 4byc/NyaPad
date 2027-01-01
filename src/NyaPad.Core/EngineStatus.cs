@@ -43,7 +43,7 @@ public sealed record EngineParts(
     Func<OutputMode, IVirtualPad> CreatePad, IDeviceHider Hider, Func<IPadSource> CreateSource,
     int Restored, string? DamagedLedger, IDisposable Resources, IMouse Mouse);
 
-public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts, TimeSpan Delay)
+public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts, TimeSpan Delay, TimeSpan LightRepeat)
 {
-    public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1));
+    public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
 }

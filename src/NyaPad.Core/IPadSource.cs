@@ -9,6 +9,9 @@ public interface IPadSource : IDisposable
     /// <summary>Id, current state, and when the change was seen (same clock as <see cref="NowNs"/>).</summary>
     event Action<uint, PadState, ulong>? StateChanged;
 
+    /// <summary>A controller listens from now on; commands before this may have been lost.</summary>
+    event Action<uint>? Ready;
+
     /// <summary>A controller is there but cannot be used. The text is for the user.</summary>
     event Action<string>? Problem;
 

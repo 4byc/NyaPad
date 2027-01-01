@@ -29,7 +29,7 @@ public sealed class PadEngineTests : IDisposable
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
             return new EngineParts(_ => new FakePad(submitted, p => virtualPad = p), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
-        new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30)));
+        new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30), LightRepeat: TimeSpan.FromMilliseconds(400)));
     }
 
     public void Dispose() => engine.Dispose();
@@ -480,6 +480,26 @@ public sealed class PadEngineTests : IDisposable
     }
 
     [Fact]
+    public void Light_is_sent_again_when_the_controller_is_ready()
+    {
+        StartWithPad();
+        Wait(_ => !source.Lights.IsEmpty);
+        var before = source.Lights.Count;
+        source.Do(s => s.BecomeReady(1));
+        Wait(_ => source.Lights.Count > before);
+        Assert.Equal(source.Lights.First(), source.Lights.Last());
+    }
+
+    [Fact]
+    public void Steady_light_is_repeated_now_and_then()
+    {
+        StartWithPad();
+        Wait(_ => source.Lights.Count >= 3);
+        Assert.Single(source.Lights.Distinct());
+        Assert.InRange(source.Lights.Count, 3, 6);
+    }
+
+    [Fact]
     public void Disconnect_turns_the_controller_off()
     {
         StartWithPad();
@@ -524,6 +544,8 @@ public sealed class PadEngineTests : IDisposable
         public void SetMotion(uint id, bool on) => Motion.Enqueue((id, on));
         public ulong NowNs { get; set; }
         public void Do(Action<FakeSource> action) => todo.Enqueue(action);
+        public event Action<uint>? Ready;
+        public void BecomeReady(uint id) => Ready?.Invoke(id);
         public void Connect(PadInfo pad) => Connected?.Invoke(pad);
         public void Lose(uint id) => Disconnected?.Invoke(id);
         public void Send(uint id, PadState state) => StateChanged?.Invoke(id, state, 0);
