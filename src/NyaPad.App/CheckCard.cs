@@ -35,7 +35,7 @@ sealed class CheckCard
             Ui.Row(L.T("Right stick", "Stik kanan"), right),
             hint,
             Ui.Buttons(test, apply),
-            Ui.T(L.T("Delay is the time inside NyaPad. Bluetooth or USB adds its own.", "Jeda adalah waktu di dalam NyaPad. Bluetooth atau USB punya jedanya sendiri."), 12, Theme.Muted, top: 10)));
+            Ui.T(L.T("Delay is the time NyaPad needs after reading the controller, which it does about every 2 ms. Bluetooth or USB adds its own.", "Jeda adalah waktu yang dibutuhkan NyaPad setelah membaca controller, kira-kira tiap 2 ms. Bluetooth atau USB punya jedanya sendiri."), 12, Theme.Muted, top: 10)));
     }
 
     /// <summary>Shows these measurements; for the pictures.</summary>
@@ -60,7 +60,7 @@ sealed class CheckCard
         (right.Text, right.Foreground) = Result(drift?.Right);
 
         hint.Text = Testing ? L.T("Push each stick to the edge, then let go and wait a moment. Three times each.", "Dorong tiap stik sampai ujung, lepas, lalu tunggu sebentar. Masing-masing tiga kali.")
-            : applied ? L.T("Dead zone set. You can change it under Advanced.", "Deadzone sudah dipasang. Bisa diubah di Lanjutan.")
+            : applied ? L.T("Dead zone set. You can change it under Sticks.", "Deadzone sudah dipasang. Bisa diubah di Stik.")
             : "";
         hint.Show(hint.Text != "");
         test.Content = Testing ? L.T("Cancel", "Batal") : L.T("Test drift", "Tes drift");

@@ -23,6 +23,7 @@ sealed class LightPage : IPage
     readonly RadioButton[] presets, modes;
     readonly CheckBox lowBattery;
     readonly Border settings;
+    readonly ProfileChip chip;
     readonly Border notUsed = Ui.Card(Ui.T(L.T("Games control the light in Original mode. Choose Xbox or PlayStation under Controls to use these settings.", "Di mode Asli, lampunya diatur oleh game. Pilih Xbox atau PlayStation di Kontrol supaya pengaturan ini berlaku.")), Theme.WarnSoft, Theme.Warn);
     readonly Stopwatch clock = Stopwatch.StartNew();
     LightSettings? shown;
@@ -30,7 +31,7 @@ sealed class LightPage : IPage
 
     public FrameworkElement View { get; }
 
-    public LightPage(ProfileKeeper profile)
+    public LightPage(ProfileKeeper profile, Action openProfiles)
     {
         this.profile = profile;
         presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
@@ -58,15 +59,13 @@ sealed class LightPage : IPage
                 Ui.Row(L.T("Saturation", "Kepekatan"), saturation),
                 Ui.Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
                 lowBattery));
-        View = Ui.Stack(
-            Ui.Title(L.T("Light", "Lampu")),
-            Ui.Card(pad),
-            notUsed,
-            settings);
+        chip = new ProfileChip(L.T("Light", "Lampu"), profile, openProfiles);
+        View = Ui.Stack(chip.View, notUsed, new Columns(Ui.Card(pad), settings));
     }
 
     public void Show(EngineStatus s)
     {
+        chip.Show();
         var native = profile.Current.Output == OutputMode.Native;
         settings.Enable(!native);
         notUsed.Show(native);

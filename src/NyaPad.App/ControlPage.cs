@@ -21,14 +21,16 @@ sealed class ControlPage : IPage
     readonly OutputCard output;
     readonly FrameworkElement[] unused; // cards that do nothing in the original mode
     public CheckCard Check => check;
-    readonly Border advanced;
-    readonly Button toggle;
+    readonly Tabs tabs;
+    public Tabs Sections => tabs;
+    readonly ProfileChip chip;
+    readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under General to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Umum supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
     Profile? shown;
     bool filling;
 
     public FrameworkElement View { get; }
 
-    public ControlPage(ProfileKeeper profile, Action testRumble)
+    public ControlPage(ProfileKeeper profile, Action testRumble, Action openProfiles)
     {
         this.profile = profile;
         foreach (var from in ButtonMap.Inputs) rows.Add(MakeRow(from));
@@ -46,12 +48,7 @@ sealed class ControlPage : IPage
             RightStick = r is { } b ? p.RightStick with { DeadZone = b } : p.RightStick,
         }));
 
-        advanced = Ui.Card(Ui.Stack(left.View, right.View));
-        advanced.Show(false);
-        toggle = Ui.Button(ToggleText(false), () => ShowAdvanced(advanced.Visibility != Visibility.Visible));
-        toggle.HorizontalAlignment = HorizontalAlignment.Left;
-        toggle.Margin = new Thickness(0, 0, 0, 14);
-
+        var sticks = Ui.Card(Ui.Stack(left.View, right.View));
         var buttons = Ui.Card(Ui.Stack(
                 Ui.T(L.T("Buttons", "Tombol"), 15, bold: true),
                 Ui.T(L.T("Press a button on the controller to find it here.", "Tekan tombol di controller untuk mencarinya di sini."), fg: Theme.Muted, top: 2),
@@ -62,32 +59,23 @@ sealed class ControlPage : IPage
                 Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble))));
-        unused = [buttons, shake, touch.View, advanced];
+        unused = [buttons, shake, touch.View, sticks];
 
-        View = Ui.Stack(
-            Ui.Title(L.T("Controls", "Kontrol")),
-            output.View,
-            buttons,
-            shake,
-            touch.View,
-            check.View,
-            toggle,
-            advanced);
+        tabs = new Tabs("control",
+            (L.T("General", "Umum"), new Columns(output.View, shake)),
+            (L.T("Buttons", "Tombol"), buttons),
+            (L.T("Touchpad and motion", "Touchpad dan gerak"), touch.View),
+            (L.T("Sticks", "Stik"), sticks),
+            (L.T("Check", "Cek"), check.View));
+        chip = new ProfileChip(L.T("Controls", "Kontrol"), profile, openProfiles);
+        View = Ui.Stack(chip.View, tabs.Bar, notUsed, tabs.Content);
     }
-
-    public void OpenAdvanced() => ShowAdvanced(true);
-
-    void ShowAdvanced(bool open)
-    {
-        advanced.Show(open);
-        toggle.Content = ToggleText(open);
-    }
-
-    static string ToggleText(bool open) => L.T("Advanced", "Lanjutan") + (open ? "  ▴" : "  ▾");
 
     public void Show(EngineStatus s)
     {
         var p = profile.Current;
+        chip.Show();
+        notUsed.Show(p.Output == OutputMode.Native && tabs.Current is >= 1 and <= 3);
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
         check.Show(s);

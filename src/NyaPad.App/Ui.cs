@@ -83,11 +83,12 @@ static class Ui
             b.Padding = new Thickness(14, 9, 14, 9);
         }
         b.Click += (_, _) => click();
-        return b;
+        return Motion.Press(b);
     }
 
     public static UIElement Show(this UIElement e, bool visible)
     {
+        if (visible && e.Visibility != Visibility.Visible) Motion.Fade(e);
         e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         return e;
     }
@@ -104,7 +105,7 @@ static class Ui
         var b = new RadioButton { Style = (Style)Application.Current.FindResource(style), GroupName = group };
         AutomationProperties.SetName(b, name);
         b.Click += (_, _) => click();
-        return b;
+        return Motion.Press(b);
     }
 
     public static WrapPanel Wrap(IEnumerable<UIElement> items)

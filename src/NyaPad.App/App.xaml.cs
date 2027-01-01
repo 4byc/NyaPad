@@ -73,7 +73,7 @@ partial class App : Application
         };
 
         engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write);
-        var store = new ProfileStore(Path.Combine(Data, "profil.json"));
+        var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
         profile.Load();
         if (store.Problem != null) log.Write(store.Problem);
@@ -86,12 +86,15 @@ partial class App : Application
             var setup = new SetupPage(engine.Start, FinishSetup);
             return new()
             {
-                [Page.Home] = new HomePage(engine.Start, OpenSetup, store.Problem),
-                [Page.Light] = new LightPage(profile),
-                [Page.Control] = new ControlPage(profile, engine.TestRumble),
+                [Page.Home] = new HomePage(engine.Start, OpenSetup, profile, OpenProfiles, store.Problem),
+                [Page.Light] = new LightPage(profile, OpenProfiles),
+                [Page.Profiles] = new ProfilesPage(profile, () => window!.Open(Page.Control), OpenPrograms),
+                [Page.Control] = new ControlPage(profile, engine.TestRumble, OpenProfiles),
                 [Page.Setup] = setup,
                 [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, SetLanguage, profile, Data, version),
             };
+
+            void OpenProfiles() => window!.Open(Page.Profiles);
 
             void OpenSetup()
             {
@@ -111,9 +114,19 @@ partial class App : Application
         }
 
         window.HiddenToTray += ShowTrayHint;
-        tray = new TrayIcon(ShowWindow, Exit);
+        tray = new TrayIcon(ShowWindow, Exit, profile);
         single!.OnShowRequested(ShowWindow);
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
+
+        var looking = false;
+        new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (_, _) =>
+        {
+            if (looking || profile.Set.Items.All(i => i.Game == null)) return;
+            looking = true;
+            try { profile.Follow(await Task.Run(() => ProcessNames().ToArray())); }
+            catch (InvalidOperationException) { } // a program closed while it was being read; the next look is soon
+            finally { looking = false; }
+        }, Dispatcher).Start();
 
         log.Write($"NyaPad {version} opened");
         engine.Start();
@@ -158,6 +171,21 @@ partial class App : Application
     {
         foreach (var p in Process.GetProcesses())
             using (p) yield return p.ProcessName;
+    }
+
+    static IEnumerable<RunningProgram> OpenPrograms()
+    {
+        var found = new List<RunningProgram>();
+        foreach (var p in Process.GetProcesses())
+            using (p)
+            {
+                try
+                {
+                    if (p.Id != Environment.ProcessId && p.MainWindowTitle is { Length: > 0 } title) found.Add(new RunningProgram(p.ProcessName, title));
+                }
+                catch (InvalidOperationException) { } // closed in the meantime
+            }
+        return found.DistinctBy(p => p.Name).OrderBy(p => p.Name);
     }
 
     void ShowWindow() => SingleInstance.BringToFront(window!);

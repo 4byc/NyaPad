@@ -56,18 +56,17 @@ sealed class TouchCard
         touchRow = Ui.Row(L.T("Speed", "Kecepatan"), touchSpeed, touchText);
         gyroRow = Ui.Row(L.T("Speed", "Kecepatan"), gyroSpeed, gyroText);
 
-        var gyroTitle = Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true, top: 16);
-        View = Ui.Card(Ui.Stack(
+        View = new Columns(Ui.Card(Ui.Stack(
             Ui.T("Touchpad", 15, bold: true),
             Ui.Row(L.T("Click areas", "Area klik"), Ui.Wrap(layouts)),
             pad,
             hint,
             slide,
-            touchRow,
-            gyroTitle,
+            touchRow)), Ui.Card(Ui.Stack(
+            Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true),
             Ui.Row(L.T("Aim mouse", "Arahkan mouse"), Ui.Wrap(gyros)),
             gyroRow,
-            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10)));
+            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10))));
     }
 
     public void Show(EngineStatus s)
@@ -92,7 +91,7 @@ sealed class TouchCard
         }
         hint.Text = t.Layout != TouchLayout.Whole ? L.T("Press the touchpad down in an area. A light touch doesn't click.", "Tekan touchpad sampai klik di salah satu area. Sentuhan ringan tidak dihitung klik.")
             : t.Mouse ? L.T("A click is the left mouse button.", "Klik menjadi klik kiri mouse.")
-            : L.T("A click is one button, set under Buttons above.", "Klik menjadi satu tombol, diatur di bagian Tombol di atas.");
+            : L.T("A click is one button, set under Buttons.", "Klik menjadi satu tombol, diatur di bagian Tombol.");
         slide.IsChecked = t.Mouse;
         touchRow.Show(t.Mouse);
         gyroRow.Show(p.Gyro.Mode != GyroMode.Off);

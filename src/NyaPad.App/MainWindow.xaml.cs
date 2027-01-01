@@ -6,7 +6,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum Page { Home, Light, Control, Setup, Settings }
+enum Page { Home, Profiles, Light, Control, Setup, Settings }
 
 partial class MainWindow : Window
 {
@@ -47,6 +47,7 @@ partial class MainWindow : Window
         Nav.Children.Clear();
         NavBottom.Children.Clear();
         AddNav(Nav, Page.Home, "\uE7FC", L.T("Home", "Utama"));
+        AddNav(Nav, Page.Profiles, "\uE8FD", L.T("Profiles", "Profil"));
         AddNav(Nav, Page.Light, "\uEA80", L.T("Light", "Lampu"));
         AddNav(Nav, Page.Control, "\uE9E9", L.T("Controls", "Kontrol"));
         AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
@@ -55,9 +56,11 @@ partial class MainWindow : Window
 
     internal void Open(Page page)
     {
+        var changed = page != current;
         current = page;
         PageHost.Content = pages[page].View;
         foreach (var (p, button) in nav) button.Background = p == page ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
+        if (changed) Motion.Enter(PageHost, 0, 16);
         Refresh();
     }
 
@@ -74,7 +77,7 @@ partial class MainWindow : Window
         var label = Ui.T(text);
         label.Margin = new Thickness(10, 0, 0, 0);
         row.Children.Add(label);
-        var button = new Button { Content = row, Style = (Style)FindResource("NavItem") };
+        var button = Motion.Press(new Button { Content = row, Style = (Style)FindResource("NavItem") });
         System.Windows.Automation.AutomationProperties.SetName(button, text);
         button.Click += (_, _) => Open(page);
         nav[page] = button;

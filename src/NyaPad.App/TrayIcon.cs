@@ -8,10 +8,11 @@ sealed class TrayIcon : IDisposable
     readonly Forms.NotifyIcon icon;
 
     readonly Action open, exit;
+    readonly ProfileKeeper profile;
 
-    public TrayIcon(Action open, Action exit)
+    public TrayIcon(Action open, Action exit, ProfileKeeper profile)
     {
-        (this.open, this.exit) = (open, exit);
+        (this.open, this.exit, this.profile) = (open, exit, profile);
         using var image = typeof(TrayIcon).Assembly.GetManifestResourceStream("nyapad.ico")!;
         icon = new Forms.NotifyIcon
         {
@@ -33,6 +34,15 @@ sealed class TrayIcon : IDisposable
         icon.ContextMenuStrip?.Dispose();
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(L.T("Open NyaPad", "Buka NyaPad"), null, (_, _) => open());
+        var profiles = new Forms.ToolStripMenuItem(L.T("Profile", "Profil"));
+        profiles.DropDownItems.Add(""); // an empty menu would not open
+        profiles.DropDownOpening += (_, _) =>
+        {
+            profiles.DropDownItems.Clear();
+            foreach (var p in profile.Set.Items)
+                profiles.DropDownItems.Add(new Forms.ToolStripMenuItem(p.Title.Replace("&", "&&"), null, (_, _) => profile.Select(p.Id)) { Checked = p.Id == profile.Active.Id });
+        };
+        menu.Items.Add(profiles);
         menu.Items.Add(L.T("Exit", "Keluar"), null, (_, _) => exit());
         icon.ContextMenuStrip = menu;
     }

@@ -12,6 +12,7 @@ interface IPage
 
 sealed class HomePage : IPage
 {
+    readonly ProfileChip chip;
     readonly ContentControl nya = new() { Focusable = false, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock say = Ui.T("", 18, bold: true), headline = Ui.T("", 13.5, Theme.Accent2, bold: true, top: 4), detail = Ui.T("", 13.5, Theme.Muted, top: 2);
     readonly TextBlock output = Ui.T("", 13.5, Theme.Muted, top: 2);
@@ -29,7 +30,7 @@ sealed class HomePage : IPage
     public FrameworkElement View { get; }
 
     /// <param name="warning">Something from the start that stays true, such as settings that could not be read.</param>
-    public HomePage(Action restart, Action openSetup, string? warning = null)
+    public HomePage(Action restart, Action openSetup, ProfileKeeper profile, Action openProfiles, string? warning = null)
     {
         (this.restart, this.openSetup) = (restart, openSetup);
         this.warning = warning;
@@ -46,15 +47,18 @@ sealed class HomePage : IPage
 
         noticeCard = Ui.Card(notice, Theme.WarnSoft, Theme.Warn);
         padCard = Ui.Card(pad);
-        View = Ui.Stack(Ui.Title(L.T("Home", "Utama")), Ui.Card(row), noticeCard, padCard);
+        chip = new ProfileChip(L.T("Home", "Utama"), profile, openProfiles);
+        View = Ui.Stack(chip.View, Ui.Card(row), noticeCard, padCard);
     }
 
     public void Show(EngineStatus s)
     {
+        chip.Show();
         if (NyaMood.For(s) is var next && next != mood)
         {
             mood = next;
             nya.Content = NyaView.Face(next, 84);
+            Motion.Hop(nya);
         }
         say.Text = NyaMood.Say(s);
         headline.Text = StatusText.Headline(s);

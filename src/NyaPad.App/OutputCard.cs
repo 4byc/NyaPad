@@ -19,6 +19,8 @@ sealed class OutputCard
 
     public FrameworkElement View { get; }
 
+    public static string Name(OutputMode mode) => Modes.First(m => m.Mode == mode).Name;
+
     public OutputCard(Action<Func<Profile, Profile>> set)
     {
         modes = [.. Modes.Select(m =>
