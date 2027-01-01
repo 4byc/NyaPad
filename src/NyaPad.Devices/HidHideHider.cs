@@ -6,10 +6,11 @@ namespace NyaPad.Devices;
 
 /// <summary>Hides controllers with the HidHide driver. Only undoes what it did itself.</summary>
 public sealed class HidHideHider(
-    IHidHideControlService hidHide, HiddenLedger ledger, string ownExePath, TimeSpan? retryDelay = null) : IDeviceHider
+    IHidHideControlService hidHide, HiddenLedger ledger, string ownExePath, TimeSpan? retryDelay = null) : IDeviceHider, IDisposable
 {
     const int Tries = 10;
     readonly TimeSpan wait = retryDelay ?? TimeSpan.FromMilliseconds(100);
+    bool switchedOn;
 
     /// <summary>Lets NyaPad see hidden controllers and makes sure hiding is switched on.</summary>
     public void Prepare() => Retry(() =>
@@ -18,10 +19,26 @@ public sealed class HidHideHider(
             throw new InvalidOperationException(
                 "Mode \"Inverse application cloak\" di HidHide sedang aktif, jadi game tetap bisa melihat controller asli. Matikan dulu lewat HidHide Configuration Client.");
         if (!Contains(hidHide.ApplicationPaths, ownExePath)) hidHide.AddApplicationPath(ownExePath, true);
-        if (!hidHide.IsActive) hidHide.IsActive = true;
+        if (hidHide.IsActive) return;
+        hidHide.IsActive = true;
+        switchedOn = true;
     });
 
+    /// <summary>Switches hiding off again if it was off before NyaPad.</summary>
+    public void Dispose()
+    {
+        if (!switchedOn) return;
+        switchedOn = false;
+        Retry(() => hidHide.IsActive = false);
+    }
+
     public void Hide(string instanceId)
+    {
+        try { HideNow(instanceId); }
+        catch (HidHideException e) { throw new HideFailedException(e.Message, e); }
+    }
+
+    void HideNow(string instanceId)
     {
         // Already hidden, and not by us: the user did that, so it is not ours to undo later.
         if (Retry(() => Contains(hidHide.BlockedInstanceIds, instanceId))) return;

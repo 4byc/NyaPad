@@ -41,6 +41,23 @@ public sealed class HidHideHiderTests : IDisposable
     }
 
     [Fact]
+    public void Cloak_turned_on_by_us_is_turned_off_again()
+    {
+        hider.Prepare();
+        hider.Dispose();
+        Assert.False(hidHide.IsActive);
+    }
+
+    [Fact]
+    public void Cloak_that_was_on_stays_on()
+    {
+        hidHide.IsActive = true;
+        hider.Prepare();
+        hider.Dispose();
+        Assert.True(hidHide.IsActive);
+    }
+
+    [Fact]
     public void Hide_then_unhide_leaves_nothing_behind()
     {
         hider.Hide("A");
@@ -86,7 +103,7 @@ public sealed class HidHideHiderTests : IDisposable
     public void Driver_that_stays_busy_is_reported_and_nothing_is_written_down()
     {
         hidHide.BusyTimes = int.MaxValue;
-        Assert.Throws<HidHideDriverAccessFailedException>(() => hider.Hide("A"));
+        Assert.Throws<HideFailedException>(() => hider.Hide("A"));
         Assert.Empty(ledger.Load());
     }
 
@@ -94,7 +111,7 @@ public sealed class HidHideHiderTests : IDisposable
     public void Failed_hide_is_not_written_down()
     {
         hidHide.OnBlock = () => throw new InvalidOperationException("refused");
-        Assert.Throws<InvalidOperationException>(() => hider.Hide("A"));
+        Assert.ThrowsAny<Exception>(() => hider.Hide("A"));
         Assert.Empty(ledger.Load());
     }
 

@@ -1,0 +1,218 @@
+using System.Collections.Concurrent;
+using NyaPad.Core;
+
+namespace NyaPad.Tests;
+
+public sealed class PadEngineTests : IDisposable
+{
+    static readonly PadInfo Pad = new(1, "DS4", "A", IsBluetooth: true);
+
+    readonly ConcurrentQueue<string> log = new();
+    readonly FakeSource source;
+    readonly PadEngine engine;
+    readonly List<string> processes = [];
+    bool driverMissing;
+    string? damagedLedger;
+    bool failHide;
+    int builds;
+
+    public PadEngineTests()
+    {
+        source = new FakeSource(log);
+        engine = new PadEngine(() =>
+        {
+            builds++;
+            if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
+            return new EngineParts(() => new FakePad(), new FakeHider(log, () => failHide), () => source, 0, damagedLedger, new Resources(log));
+        }, () => { lock (processes) return [.. processes]; }, null,
+        new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30)));
+    }
+
+    public void Dispose() => engine.Dispose();
+
+    void Wait(Func<EngineStatus, bool> until)
+    {
+        Assert.True(SpinWait.SpinUntil(() => until(engine.Status), TimeSpan.FromSeconds(3)), $"Stuck at {engine.Status}");
+    }
+
+    void StartWithPad()
+    {
+        engine.Start();
+        source.Do(s => s.Connect(Pad));
+        Wait(s => s.Pad != null);
+    }
+
+    [Fact]
+    public void Start_reaches_running()
+    {
+        engine.Start();
+        Wait(s => s.State == EngineState.Running);
+    }
+
+    [Fact]
+    public void Connected_pad_shows_in_status()
+    {
+        StartWithPad();
+        Assert.Equal(Pad, engine.Status.Pad);
+    }
+
+    [Fact]
+    public void Input_shows_in_status()
+    {
+        StartWithPad();
+        var pressed = new PadState { Buttons = PadButtons.Cross };
+        source.Do(s => s.Send(1, pressed));
+        Wait(s => s.Input == pressed);
+    }
+
+    [Fact]
+    public void Battery_is_read_again_later()
+    {
+        StartWithPad();
+        Assert.Null(engine.Status.Battery);
+        source.Battery = 80;
+        Wait(s => s.Battery == 80);
+    }
+
+    [Fact]
+    public void Lost_pad_shows_waiting_until_the_keep_alive_ends()
+    {
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Cross }));
+        source.Do(s => s.Lose(1));
+        Wait(s => s.Pad == null);
+        Assert.True(engine.Status.WaitingForReturn);
+        Assert.Equal(default, engine.Status.Input);
+        Wait(s => !s.WaitingForReturn);
+    }
+
+    [Fact]
+    public void Missing_driver_is_reported_and_start_works_after_installing()
+    {
+        driverMissing = true;
+        engine.Start();
+        Wait(s => s.State == EngineState.DriverMissing);
+        Assert.Equal(Driver.ViGEmBus, engine.Status.MissingDriver);
+
+        driverMissing = false;
+        engine.Start();
+        Wait(s => s.State == EngineState.Running);
+        Assert.Null(engine.Status.MissingDriver);
+    }
+
+    [Fact]
+    public void Error_in_the_loop_restores_the_controller()
+    {
+        StartWithPad();
+        source.Do(_ => throw new InvalidOperationException("boom"));
+        Wait(s => s.State == EngineState.Failed);
+        Assert.Equal("boom", engine.Status.Error);
+        Assert.Null(engine.Status.Pad);
+        Assert.Contains("unhide:A", log);
+    }
+
+    [Fact]
+    public void Stop_restores_the_controller_before_it_returns()
+    {
+        StartWithPad();
+        engine.Stop();
+        Assert.Equal(["hide:A", "unhide:A", "source gone", "resources gone"], log);
+        Assert.Equal(EngineState.Stopped, engine.Status.State);
+    }
+
+    [Fact]
+    public void Stop_twice_is_fine()
+    {
+        engine.Stop();
+        StartWithPad();
+        engine.Stop();
+        engine.Stop();
+        Assert.Equal(EngineState.Stopped, engine.Status.State);
+    }
+
+    [Fact]
+    public void Start_twice_keeps_one_session()
+    {
+        StartWithPad();
+        engine.Start();
+        Thread.Sleep(50);
+        Assert.Equal(1, builds);
+    }
+
+    [Fact]
+    public void Conflicts_are_checked_again_while_running()
+    {
+        StartWithPad();
+        Assert.Empty(engine.Status.Conflicts);
+        lock (processes) processes.Add("DS4Windows");
+        Wait(s => s.Conflicts.Count == 1);
+        lock (processes) processes.Clear();
+        Wait(s => s.Conflicts.Count == 0);
+    }
+
+    [Fact]
+    public void Pad_that_cannot_be_hidden_is_explained_and_not_used()
+    {
+        failHide = true;
+        engine.Start();
+        source.Do(s => s.Connect(Pad));
+        Wait(s => s.Problem != null);
+        Assert.Null(engine.Status.Pad);
+        Assert.Equal(EngineState.Running, engine.Status.State);
+
+        failHide = false;
+        source.Do(s => s.Lose(1));
+        source.Do(s => s.Connect(Pad with { Id = 2 }));
+        Wait(s => s.Pad != null);
+        Assert.Null(engine.Status.Problem);
+    }
+
+    [Fact]
+    public void Damaged_ledger_stays_reported()
+    {
+        damagedLedger = @"C:\x\hidden.json.bad";
+        StartWithPad();
+        Assert.Contains(damagedLedger, engine.Status.Problem);
+    }
+
+    sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
+    {
+        readonly ConcurrentQueue<Action<FakeSource>> todo = new();
+        public int? Battery { get; set; }
+        public event Action<PadInfo>? Connected;
+        public event Action<uint>? Disconnected;
+        public event Action<uint, PadState, ulong>? StateChanged;
+        public event Action<string>? Problem { add { } remove { } }
+        public ulong NowNs => 0;
+        public void Do(Action<FakeSource> action) => todo.Enqueue(action);
+        public void Connect(PadInfo pad) => Connected?.Invoke(pad);
+        public void Lose(uint id) => Disconnected?.Invoke(id);
+        public void Send(uint id, PadState state) => StateChanged?.Invoke(id, state, 0);
+        public void Poll() { while (todo.TryDequeue(out var action)) action(this); }
+        public void Rumble(uint id, byte large, byte small) { }
+        public int? BatteryPercent(uint id) => Battery;
+        public void Dispose() => log.Enqueue("source gone");
+    }
+
+    sealed class FakePad : IVirtualPad
+    {
+        public event Action<byte, byte>? Rumble { add { } remove { } }
+        public void Submit(in XboxState state) { }
+        public void Dispose() { }
+    }
+
+    sealed class FakeHider(ConcurrentQueue<string> log, Func<bool> fail) : IDeviceHider
+    {
+        public void Hide(string id)
+        {
+            if (fail()) throw new HideFailedException("sibuk", new InvalidOperationException());
+            log.Enqueue("hide:" + id);
+        }
+        public void Unhide(string id) => log.Enqueue("unhide:" + id);
+    }
+
+    sealed class Resources(ConcurrentQueue<string> log) : IDisposable
+    {
+        public void Dispose() => log.Enqueue("resources gone");
+    }
+}

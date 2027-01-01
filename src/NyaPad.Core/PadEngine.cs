@@ -1,0 +1,161 @@
+using System.Diagnostics;
+
+namespace NyaPad.Core;
+
+/// <summary>
+/// Runs the controller loop on its own thread. The window only reads <see cref="Status"/>, so a slow window can
+/// never slow down the controller. Start and Stop are for one thread (the window's).
+/// </summary>
+public sealed class PadEngine(
+    Func<EngineParts> build, Func<IEnumerable<string>> processNames, Action<string>? log = null, EngineTiming? timing = null) : IDisposable
+{
+    static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(4); // Windows gives a program about 5 s at shutdown
+
+    readonly EngineTiming timing = timing ?? EngineTiming.Default;
+    volatile EngineStatus status = new(EngineState.Stopped);
+    Thread? thread;
+    CancellationTokenSource stop = new();
+
+    public EngineStatus Status => status;
+
+    public void Start()
+    {
+        if (thread is { IsAlive: true }) return;
+        stop = new CancellationTokenSource();
+        status = new EngineStatus(EngineState.Starting);
+        var token = stop.Token;
+        thread = new Thread(() => Run(token)) { IsBackground = true, Name = "NyaPad engine", Priority = ThreadPriority.AboveNormal };
+        thread.Start();
+    }
+
+    /// <summary>Returns when the real controller is visible again.</summary>
+    public void Stop()
+    {
+        stop.Cancel();
+        if (thread is not { IsAlive: true }) return;
+        if (!thread.Join(StopLimit)) log?.Invoke("Mesin tidak berhenti tepat waktu");
+    }
+
+    public void Dispose() => Stop();
+
+    void Run(CancellationToken token)
+    {
+        try
+        {
+            Loop(token);
+            status = new EngineStatus(EngineState.Stopped);
+        }
+        catch (DriverMissingException e)
+        {
+            log?.Invoke(e.Message);
+            status = new EngineStatus(EngineState.DriverMissing, MissingDriver: e.Driver);
+        }
+        catch (Exception e)
+        {
+            log?.Invoke(e.ToString());
+            status = new EngineStatus(EngineState.Failed, Error: e.Message);
+        }
+    }
+
+    void Loop(CancellationToken token)
+    {
+        var parts = build();
+        using var resources = parts.Resources;
+        using var source = parts.CreateSource();
+        using var session = new PadSession(parts.CreatePad, parts.Hider, timing.KeepAlive);
+
+        var clock = Stopwatch.StartNew();
+        var latency = new LatencyMeter(); // since the last battery reading, for the window
+        var total = new LatencyMeter();   // for the log
+        var pads = new Dictionary<uint, PadInfo>();
+        var lasting = parts.DamagedLedger is { } file
+            ? $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client."
+            : null;
+
+        void ShowActive()
+        {
+            var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
+            status = status with
+            {
+                Pad = active,
+                Battery = active == null ? null : source.BatteryPercent(active.Id),
+                WaitingForReturn = active == null && session.HasVirtualPad,
+                Input = default,
+            };
+        }
+
+        source.Problem += text =>
+        {
+            log?.Invoke(text);
+            status = status with { Problem = text };
+        };
+        source.Connected += pad =>
+        {
+            try
+            {
+                session.OnConnected(pad);
+            }
+            catch (HideFailedException e)
+            {
+                log?.Invoke($"{pad.InstanceId}: {e}");
+                status = status with { Problem = $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya." };
+                return;
+            }
+            pads[pad.Id] = pad;
+            status = status with { Problem = lasting };
+            ShowActive();
+            log?.Invoke($"Tersambung: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, {pad.InstanceId}");
+        };
+        source.Disconnected += id =>
+        {
+            session.OnDisconnected(id, clock.Elapsed);
+            if (!pads.Remove(id)) return;
+            ShowActive();
+            log?.Invoke($"Terputus, sisa sambungan: {pads.Count}");
+        };
+        source.StateChanged += (id, state, at) =>
+        {
+            session.OnState(id, state);
+            if (id != session.ActiveId) return;
+            var ms = (source.NowNs - at) / 1e6;
+            latency.Add(ms);
+            total.Add(ms);
+            status = status with { Input = state };
+        };
+        session.RumbleRequested += source.Rumble;
+
+        status = status with { State = EngineState.Running, Problem = lasting };
+        log?.Invoke($"Mesin jalan, {parts.Restored} controller dipulihkan dari sesi sebelumnya");
+
+        var nextBattery = timing.Battery;
+        var nextConflicts = TimeSpan.Zero;
+        Task<IReadOnlyList<string>>? conflicts = null;
+        while (!token.IsCancellationRequested)
+        {
+            source.Poll();
+            session.Tick(clock.Elapsed);
+            if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
+
+            if (clock.Elapsed >= nextBattery)
+            {
+                nextBattery = clock.Elapsed + timing.Battery;
+                if (session.ActiveId is { } id)
+                    status = status with { Battery = source.BatteryPercent(id), LatencyMs = latency.AverageMs };
+                latency.Reset();
+            }
+
+            // Listing processes takes many milliseconds, so it never happens on this thread.
+            if (conflicts == null && clock.Elapsed >= nextConflicts)
+                conflicts = Task.Run(() => ConflictCheck.Find(processNames()), CancellationToken.None);
+            if (conflicts is { IsCompleted: true })
+            {
+                if (conflicts.IsCompletedSuccessfully && !conflicts.Result.SequenceEqual(status.Conflicts))
+                    status = status with { Conflicts = conflicts.Result };
+                conflicts = null;
+                nextConflicts = clock.Elapsed + timing.Conflicts;
+            }
+            Thread.Sleep(1);
+        }
+        log?.Invoke($"Mesin berhenti setelah {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} input, rata-rata {total.AverageMs:0.000} ms, maksimum {total.MaxMs:0.00} ms");
+    }
+}

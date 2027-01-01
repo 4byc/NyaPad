@@ -1,0 +1,38 @@
+namespace NyaPad.Core;
+
+public enum EngineState { Stopped, Starting, Running, DriverMissing, Failed }
+
+public enum Driver { ViGEmBus, HidHide }
+
+public sealed class DriverMissingException(Driver driver) : Exception($"{driver} tidak ditemukan")
+{
+    public Driver Driver => driver;
+}
+
+/// <summary>The real controller could not be hidden, so it must not be used: games would see it twice.</summary>
+public sealed class HideFailedException(string message, Exception inner) : Exception(message, inner);
+
+/// <summary>Everything the window needs to know. Never changes; the engine replaces it as a whole.</summary>
+public sealed record EngineStatus(
+    EngineState State,
+    Driver? MissingDriver = null,
+    string? Error = null,
+    PadInfo? Pad = null,
+    int? Battery = null,
+    bool WaitingForReturn = false,
+    PadState Input = default,
+    double LatencyMs = 0,
+    string? Problem = null)
+{
+    public IReadOnlyList<string> Conflicts { get; init; } = [];
+}
+
+/// <summary>What the engine runs on. Resources are disposed last.</summary>
+public sealed record EngineParts(
+    Func<IVirtualPad> CreatePad, IDeviceHider Hider, Func<IPadSource> CreateSource,
+    int Restored, string? DamagedLedger, IDisposable Resources);
+
+public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts)
+{
+    public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+}

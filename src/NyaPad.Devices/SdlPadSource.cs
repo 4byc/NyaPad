@@ -5,7 +5,7 @@ using static SDL.SDL3;
 namespace NyaPad.Devices;
 
 /// <summary>Reads DualShock 4 controllers through SDL. Use from the thread that created it.</summary>
-public sealed unsafe class SdlPadSource : IDisposable
+public sealed unsafe class SdlPadSource : IPadSource
 {
     const ushort Sony = 0x054C;
     static readonly ushort[] DualShock4 = [0x05C4, 0x09CC, 0x0BA0]; // v1, v2, USB wireless adapter
@@ -52,7 +52,7 @@ public sealed unsafe class SdlPadSource : IDisposable
     /// <summary>A DS4 is there but cannot be used. The text is for the user.</summary>
     public event Action<string>? Problem;
 
-    public static ulong NowNs => SDL_GetTicksNS();
+    public ulong NowNs => SDL_GetTicksNS();
 
     public SdlPadSource()
     {
@@ -156,7 +156,7 @@ public sealed unsafe class SdlPadSource : IDisposable
         if (open.TryGetValue(id, out var pad) && pad.ChangedAt == 0) pad.ChangedAt = timestamp;
     }
 
-    static void SendRumble(OpenPad pad)
+    void SendRumble(OpenPad pad)
     {
         pad.RumbleSentAt = NowNs;
         SDL_RumbleGamepad((SDL_Gamepad*)pad.Handle, (ushort)(pad.Large * 257), (ushort)(pad.Small * 257), RumbleMs);
