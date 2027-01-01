@@ -94,6 +94,7 @@ public class MouseControlTests
     readonly FakeMouse mouse = new();
     readonly MouseControl control;
     static readonly TouchpadSettings Slide = new() { Mouse = true };
+    static readonly TouchPoint Other = new(true, 0.1f, 0.1f, 1);
     static readonly GyroSettings Always = new() { Mode = GyroMode.Always }, WhileL2 = new() { Mode = GyroMode.WhileL2 };
 
     public MouseControlTests() => control = new MouseControl(mouse);
@@ -123,15 +124,15 @@ public class MouseControlTests
     [Fact]
     public void Two_fingers_scroll_and_the_mouse_stays()
     {
-        control.Touch(new(true, 0.5f, 0.2f, 2), Slide, two: true);
-        control.Touch(new(true, 0.6f, 0.7f, 2), Slide, two: true);
+        control.Touch(new(true, 0.5f, 0.2f, 2), Slide, second: Other);
+        control.Touch(new(true, 0.6f, 0.7f, 2), Slide, second: Other);
         Assert.Equal((0, 0), (mouse.X, mouse.Y));
         Assert.Equal(600, mouse.Wheel); // the page follows the fingers: down shows what is above
     }
 
     void Swipe(float from, float to, float fromY = 0.5f, float toY = 0.5f)
     {
-        for (var i = 0; i <= 20; i++) control.Touch(new(true, from + (to - from) * i / 20, fromY + (toY - fromY) * i / 20, 2), Slide, two: true);
+        for (var i = 0; i <= 20; i++) control.Touch(new(true, from + (to - from) * i / 20, fromY + (toY - fromY) * i / 20, 2), Slide, second: Other);
         control.Touch(default, Slide);
     }
 
@@ -170,23 +171,23 @@ public class MouseControlTests
     [Fact]
     public void Slow_scrolling_is_not_lost()
     {
-        control.Touch(new(true, 0.5f, 0, 2), Slide, two: true);
-        for (var i = 1; i <= 100; i++) control.Touch(new(true, 0.5f, i * 0.005f, 2), Slide, two: true);
+        control.Touch(new(true, 0.5f, 0, 2), Slide, second: Other);
+        for (var i = 1; i <= 100; i++) control.Touch(new(true, 0.5f, i * 0.005f, 2), Slide, second: Other);
         Assert.InRange(mouse.Wheel, 570, 600);
     }
 
     [Fact]
     public void Scrolling_can_be_off()
     {
-        control.Touch(new(true, 0.5f, 0.2f, 2), new(), two: true);
-        control.Touch(new(true, 0.5f, 0.7f, 2), new(), two: true);
+        control.Touch(new(true, 0.5f, 0.2f, 2), new(), second: Other);
+        control.Touch(new(true, 0.5f, 0.7f, 2), new(), second: Other);
         Assert.Equal(0, mouse.Wheel);
     }
 
     [Fact]
     public void Lifting_one_of_two_fingers_does_not_make_a_jump()
     {
-        control.Touch(new(true, 0.9f, 0.9f, 2), Slide, two: true);
+        control.Touch(new(true, 0.9f, 0.9f, 2), Slide, second: Other);
         control.Touch(new(true, 0.1f, 0.1f, 1), Slide);
         Assert.Equal((0, 0, 0), (mouse.X, mouse.Y, mouse.Wheel));
     }
@@ -204,7 +205,7 @@ public class MouseControlTests
     {
         control.Touch(new(true, 0, 0.5f), Slide);
         for (var i = 1; i <= 100; i++) control.Touch(new(true, i * 0.0004f, 0.5f), Slide); // 0.4 pixels each
-        Assert.InRange(mouse.X, 39, 40);
+        Assert.InRange(mouse.X, 28, 32); // without the first half millimetre, which may be a tap
     }
 
     [Fact]

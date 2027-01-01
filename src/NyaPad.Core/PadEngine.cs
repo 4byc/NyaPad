@@ -134,7 +134,7 @@ public sealed class PadEngine(
             var p = profile;
             var touch = click.Update(state, p.Touchpad, clock.Elapsed);
             session.OnState(id, ProfileMapper.Map(state, p, touch));
-            mouse.Touch(state.Touch, p.Touchpad, state.Second.Down);
+            mouse.Touch(state.Touch, p.Touchpad, state.Second, clock.Elapsed, (state.Buttons & PadButtons.Touchpad) != 0);
             mouse.Hold(touch switch
             {
                 TouchAction.MouseLeft => MouseButtons.Left,
@@ -165,7 +165,7 @@ public sealed class PadEngine(
                 {
                     // Nothing of ours may stay on in the controller or the mouse
                     mouse.Hold(MouseButtons.None);
-                    mouse.Touch(default, profile.Touchpad);
+                    mouse.Reset();
                     if (session.ActiveId is { } id) source.SetMotion(id, false);
                     sentMotion = null;
                     sentLight = null;
@@ -192,7 +192,7 @@ public sealed class PadEngine(
                 delay.Reset();
             }
             click = new TouchClick();
-            mouse.Touch(default, profile.Touchpad);
+            mouse.Reset();
             mouse.Hold(MouseButtons.None);
             status = status with
             {
@@ -302,6 +302,7 @@ public sealed class PadEngine(
                 testEnds = null;
                 RumbleAsAsked();
             }
+            mouse.Tick(clock.Elapsed);
             if (click.Due <= clock.Elapsed && session.ActiveId is { } tapped) Send(tapped, status.Input);
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
