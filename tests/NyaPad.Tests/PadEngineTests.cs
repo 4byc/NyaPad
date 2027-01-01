@@ -14,6 +14,7 @@ public sealed class PadEngineTests : IDisposable
     bool driverMissing;
     string? damagedLedger;
     bool failHide, failUnhide;
+    readonly ConcurrentQueue<XboxState> submitted = new();
     readonly ConcurrentQueue<string> messages = new();
     int builds;
 
@@ -24,7 +25,7 @@ public sealed class PadEngineTests : IDisposable
         {
             builds++;
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
-            return new EngineParts(() => new FakePad(), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log));
+            return new EngineParts(() => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log));
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
         new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30)));
     }
@@ -241,6 +242,27 @@ public sealed class PadEngineTests : IDisposable
         Assert.InRange(source.Lights.Count, 5, 24);
     }
 
+    [Fact]
+    public void Remap_changed_while_a_button_is_held_lets_the_old_one_go()
+    {
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Cross }));
+        Wait(_ => submitted.LastOrDefault().Buttons == 0x1000);
+        engine.Profile = new Profile { Buttons = ButtonMap.Default.With(PadInput.Cross, PadInput.Circle) };
+        Wait(_ => submitted.Last().Buttons == 0x2000);
+        Assert.Equal(PadButtons.Cross, engine.Status.Input.Buttons); // the window shows what is really pressed
+    }
+
+    [Fact]
+    public void Test_rumble_follows_the_profile_and_stops()
+    {
+        engine.Profile = new Profile { Rumble = 50 };
+        StartWithPad();
+        engine.TestRumble();
+        Wait(_ => source.Rumbles.Count == 2);
+        Assert.Equal([(100, 100), (0, 0)], source.Rumbles.Select(r => ((int)r.Large, (int)r.Small)));
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -255,7 +277,8 @@ public sealed class PadEngineTests : IDisposable
         public void Lose(uint id) => Disconnected?.Invoke(id);
         public void Send(uint id, PadState state) => StateChanged?.Invoke(id, state, 0);
         public void Poll() { while (todo.TryDequeue(out var action)) action(this); }
-        public void Rumble(uint id, byte large, byte small) { }
+        public readonly ConcurrentQueue<(byte Large, byte Small)> Rumbles = new();
+        public void Rumble(uint id, byte large, byte small) => Rumbles.Enqueue((large, small));
         public int? BatteryPercent(uint id) => Battery;
         public readonly ConcurrentQueue<(uint Id, Rgb Color)> Lights = new();
         public bool IsCharging(uint id) => false;
@@ -263,10 +286,10 @@ public sealed class PadEngineTests : IDisposable
         public void Dispose() => log.Enqueue("source gone");
     }
 
-    sealed class FakePad : IVirtualPad
+    sealed class FakePad(ConcurrentQueue<XboxState> submitted) : IVirtualPad
     {
         public event Action<byte, byte>? Rumble { add { } remove { } }
-        public void Submit(in XboxState state) { }
+        public void Submit(in XboxState state) => submitted.Enqueue(state);
         public void Dispose() { }
     }
 

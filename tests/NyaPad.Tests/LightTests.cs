@@ -79,7 +79,8 @@ public class LightTests
 
 public sealed class ProfileStoreTests : IDisposable
 {
-    static readonly Profile Mine = new() { Light = new() { Color = new(1, 2, 3), Brightness = 40, Mode = LightMode.Rainbow, LowBatteryWarning = true } };
+    static readonly Profile Mine = new() { Light = new() { Color = new(1, 2, 3), Brightness = 40, Mode = LightMode.Rainbow, LowBatteryWarning = true }, Rumble = 30,
+        Buttons = ButtonMap.Default.With(PadInput.Cross, PadInput.Circle).With(PadInput.L3, null), RightStick = new() { DeadZone = 12, Curve = StickCurve.Fast } };
     readonly string folder = Directory.CreateTempSubdirectory("nyapad-").FullName;
     string FilePath => Path.Combine(folder, "profil.json");
     ProfileStore Store => new(FilePath);
@@ -108,6 +109,7 @@ public sealed class ProfileStoreTests : IDisposable
     [InlineData("null")]
     [InlineData("""{ "Light": { "Color": "pink" } }""")]
     [InlineData("""{ "Light": { "Mode": "Disco" } }""")]
+    [InlineData("""{ "Buttons": { "Cross": "Jump" } }""")]
     public void Damaged_file_becomes_the_default_and_is_kept(string content)
     {
         File.WriteAllText(FilePath, content);
@@ -143,5 +145,13 @@ public sealed class ProfileStoreTests : IDisposable
         var store = Store;
         Assert.Equal(brightness, store.Load().Light.Brightness);
         Assert.Null(store.Problem);
+    }
+
+    [Fact]
+    public void Odd_control_values_are_made_usable()
+    {
+        File.WriteAllText(FilePath, """{ "Buttons": null, "LeftStick": { "DeadZone": 95 }, "RightStick": null, "Rumble": 300 }""");
+        var p = Store.Load();
+        Assert.Equal(new Profile { LeftStick = new() { DeadZone = 40 } }, p);
     }
 }

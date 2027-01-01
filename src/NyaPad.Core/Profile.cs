@@ -56,16 +56,39 @@ public sealed record LightSettings
     public bool LowBatteryWarning { get; init; }
 }
 
+public enum StickCurve { Linear, Smooth, Fast }
+
+public sealed record StickSettings
+{
+    public const int MaxDeadZone = 40;
+    public int DeadZone { get; init; } // percent
+    public StickCurve Curve { get; init; }
+}
+
 /// <summary>Everything the user can set for the controller. Never changes; it is replaced as a whole.</summary>
 public sealed record Profile
 {
     public static readonly Profile Default = new();
     public LightSettings Light { get; init; } = new();
+    public ButtonMap Buttons { get; init; } = ButtonMap.Default;
+    public StickSettings LeftStick { get; init; } = new();
+    public StickSettings RightStick { get; init; } = new();
+    public int Rumble { get; init; } = 100; // 0 to 100
 
     /// <summary>The same profile with every value in its allowed range; files can be edited by hand.</summary>
     public Profile Checked()
     {
         var light = Light ?? new LightSettings();
-        return this with { Light = light with { Brightness = Math.Clamp(light.Brightness, 0, 100) } };
+        return this with
+        {
+            Light = light with { Brightness = Math.Clamp(light.Brightness, 0, 100) },
+            Buttons = Buttons ?? ButtonMap.Default,
+            LeftStick = Checked(LeftStick),
+            RightStick = Checked(RightStick),
+            Rumble = Math.Clamp(Rumble, 0, 100),
+        };
     }
+
+    static StickSettings Checked(StickSettings? s) =>
+        s == null ? new StickSettings() : s with { DeadZone = Math.Clamp(s.DeadZone, 0, StickSettings.MaxDeadZone) };
 }

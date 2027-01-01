@@ -10,10 +10,13 @@ public sealed class PadEngine(
     Func<EngineParts> build, Func<IEnumerable<string>> processNames, Action<string>? log = null, EngineTiming? timing = null) : IDisposable
 {
     static readonly TimeSpan LightInterval = TimeSpan.FromMilliseconds(50); // every color is a message to the controller
+    static readonly TimeSpan TestLength = TimeSpan.FromMilliseconds(500);
+    const byte TestStrength = 200;
     static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(4); // Windows gives a program about 5 s at shutdown
 
     readonly EngineTiming timing = timing ?? EngineTiming.Default;
     volatile Profile profile = Profile.Default;
+    volatile bool testRumble;
     volatile EngineStatus status = new(EngineState.Stopped);
     Thread? thread;
     CancellationTokenSource stop = new();
@@ -40,6 +43,9 @@ public sealed class PadEngine(
         if (thread is not { IsAlive: true }) return;
         if (!thread.Join(StopLimit)) log?.Invoke("Engine did not stop in time");
     }
+
+    /// <summary>Shakes the controller for a moment at the strength the profile allows.</summary>
+    public void TestRumble() => testRumble = true;
 
     /// <summary>The controllers were shown again by hand after a failure.</summary>
     public void MarkRestored()
@@ -86,6 +92,12 @@ public sealed class PadEngine(
         (uint Pad, Rgb Color)? sentLight = null;
         var charging = false;
         var nextLight = TimeSpan.Zero;
+
+        void Rumble(uint id, byte large, byte small)
+        {
+            var p = profile;
+            source.Rumble(id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
+        }
 
         void ShowLight()
         {
@@ -143,14 +155,14 @@ public sealed class PadEngine(
         };
         source.StateChanged += (id, state, at) =>
         {
-            session.OnState(id, state);
+            session.OnState(id, ProfileMapper.Map(state, profile));
             if (id != session.ActiveId) return;
             var ms = (source.NowNs - at) / 1e6;
             latency.Add(ms);
             total.Add(ms);
             status = status with { Input = state };
         };
-        session.RumbleRequested += source.Rumble;
+        session.RumbleRequested += Rumble;
 
         status = status with { State = EngineState.Running, Problem = lasting };
         log?.Invoke($"Engine running, {parts.Restored} controller(s) restored from the last session");
@@ -158,9 +170,31 @@ public sealed class PadEngine(
         var nextBattery = timing.Battery;
         var nextConflicts = TimeSpan.Zero;
         Task<IReadOnlyList<string>>? conflicts = null;
+        var applied = profile;
+        TimeSpan? testEnds = null;
         void Step()
         {
             source.Poll();
+            if (!ReferenceEquals(applied, profile))
+            {
+                // A button held during the change must not stay pressed in the game
+                applied = profile;
+                if (session.ActiveId is { } held) session.OnState(held, ProfileMapper.Map(status.Input, applied));
+            }
+            if (testRumble)
+            {
+                testRumble = false;
+                if (session.ActiveId is { } shaken)
+                {
+                    Rumble(shaken, TestStrength, TestStrength);
+                    testEnds = clock.Elapsed + TestLength;
+                }
+            }
+            if (testEnds <= clock.Elapsed)
+            {
+                testEnds = null;
+                if (session.ActiveId is { } shaken) Rumble(shaken, 0, 0);
+            }
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 
