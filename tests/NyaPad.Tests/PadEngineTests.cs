@@ -14,6 +14,7 @@ public sealed class PadEngineTests : IDisposable
     bool driverMissing;
     string? damagedLedger;
     bool failHide, failUnhide;
+    readonly FakeMouse mouse = new();
     readonly ConcurrentQueue<XboxState> submitted = new();
     readonly ConcurrentQueue<string> messages = new();
     int builds;
@@ -25,7 +26,7 @@ public sealed class PadEngineTests : IDisposable
         {
             builds++;
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
-            return new EngineParts(() => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log));
+            return new EngineParts(() => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
         new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30)));
     }
@@ -295,6 +296,57 @@ public sealed class PadEngineTests : IDisposable
         Wait(s => s.Pad?.Id == 2 && s.MaxDelayMs == 0);
     }
 
+    static readonly Profile RightClick = new() { Touchpad = new() { Layout = TouchLayout.LeftRight } };
+
+    void ClickRight()
+    {
+        engine.Profile = RightClick;
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Touchpad, Touch = new(true, 0.9f, 0.5f) }));
+        Assert.True(SpinWait.SpinUntil(() => mouse.Clicks.Length == 1, 3000));
+        Assert.Equal(["Right down"], mouse.Clicks);
+        Assert.Equal(0, submitted.Last().Buttons);
+    }
+
+    void Released() => Assert.True(SpinWait.SpinUntil(() => mouse.Clicks is [_, "Right up"], 3000));
+
+    [Fact]
+    public void Mouse_button_is_released_when_the_controller_is_lost()
+    {
+        ClickRight();
+        source.Do(s => s.Lose(1));
+        Released();
+    }
+
+    [Fact]
+    public void Mouse_button_is_released_when_the_setting_changes()
+    {
+        ClickRight();
+        engine.Profile = new Profile();
+        Released();
+    }
+
+    [Fact]
+    public void Mouse_button_is_released_when_the_engine_stops()
+    {
+        ClickRight();
+        engine.Stop();
+        Released();
+    }
+
+    [Fact]
+    public void Motion_sensor_is_on_only_while_it_is_used()
+    {
+        StartWithPad();
+        engine.Profile = new Profile { Gyro = new() { Mode = GyroMode.Always } };
+        Wait(_ => source.Motion.LastOrDefault() == (1, true));
+        source.Do(s => s.Turn(1));
+        Wait(_ => mouse.X == 12);
+        engine.Profile = new Profile();
+        Wait(_ => source.Motion.LastOrDefault() == (1, false));
+        Assert.Equal(2, source.Motion.Count);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -303,6 +355,10 @@ public sealed class PadEngineTests : IDisposable
         public event Action<uint>? Disconnected;
         public event Action<uint, PadState, ulong>? StateChanged;
         public event Action<string>? Problem { add { } remove { } }
+        public event Action<uint, MotionSample>? Moved;
+        public void Turn(uint id) => Moved?.Invoke(id, new(-1, 0, TimeSpan.FromMilliseconds(10)));
+        public readonly ConcurrentQueue<(uint Id, bool On)> Motion = new();
+        public void SetMotion(uint id, bool on) => Motion.Enqueue((id, on));
         public ulong NowNs { get; set; }
         public void Do(Action<FakeSource> action) => todo.Enqueue(action);
         public void Connect(PadInfo pad) => Connected?.Invoke(pad);

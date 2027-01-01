@@ -110,6 +110,7 @@ public sealed class ProfileStoreTests : IDisposable
     [InlineData("""{ "Light": { "Color": "pink" } }""")]
     [InlineData("""{ "Light": { "Mode": "Disco" } }""")]
     [InlineData("""{ "Buttons": { "Cross": "Jump" } }""")]
+    [InlineData("""{ "Touchpad": { "TopLeft": 99 } }""")]
     public void Damaged_file_becomes_the_default_and_is_kept(string content)
     {
         File.WriteAllText(FilePath, content);
@@ -150,8 +151,8 @@ public sealed class ProfileStoreTests : IDisposable
     [Fact]
     public void Odd_control_values_are_made_usable()
     {
-        File.WriteAllText(FilePath, """{ "Buttons": null, "LeftStick": { "DeadZone": 95 }, "RightStick": null, "Rumble": 300 }""");
+        File.WriteAllText(FilePath, """{ "Buttons": null, "LeftStick": { "DeadZone": 95 }, "RightStick": null, "Rumble": 300, "Touchpad": { "Speed": 0 }, "Gyro": null }""");
         var p = Store.Load();
-        Assert.Equal(new Profile { LeftStick = new() { DeadZone = 40 } }, p);
+        Assert.Equal(new Profile { LeftStick = new() { DeadZone = 40 }, Touchpad = new() { Speed = 1 } }, p);
     }
 }

@@ -17,6 +17,7 @@ sealed class ControlPage : IPage
     readonly TextBlock rumbleText = Ui.T("", fg: Theme.Muted);
     readonly StickPart left, right;
     readonly CheckCard check;
+    readonly TouchCard touch;
     public CheckCard Check => check;
     readonly Border advanced;
     readonly Button toggle;
@@ -35,6 +36,7 @@ sealed class ControlPage : IPage
         left = new StickPart(L.T("Left stick", "Stik kiri"), "left", change => Set(p => p with { LeftStick = change(p.LeftStick) }));
         right = new StickPart(L.T("Right stick", "Stik kanan"), "right", change => Set(p => p with { RightStick = change(p.RightStick) }));
 
+        touch = new TouchCard(Set);
         check = new CheckCard((l, r) => Set(p => p with
         {
             LeftStick = l is { } a ? p.LeftStick with { DeadZone = a } : p.LeftStick,
@@ -59,6 +61,7 @@ sealed class ControlPage : IPage
                 Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble)))),
+            touch.View,
             check.View,
             toggle,
             advanced);
@@ -80,6 +83,7 @@ sealed class ControlPage : IPage
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
         check.Show(s);
+        touch.Show(s);
         left.Stick.Show(s.Input.LeftX, s.Input.LeftY, p.LeftStick);
         right.Stick.Show(s.Input.RightX, s.Input.RightY, p.RightStick);
     }
@@ -97,6 +101,7 @@ sealed class ControlPage : IPage
         noConfirm.Show(!ButtonMap.Inputs.Any(i => p.Buttons[i] is PadInput.Cross or PadInput.Circle));
         rumble.Value = p.Rumble;
         rumbleText.Text = p.Rumble == 0 ? L.T("Off", "Mati") : $"{p.Rumble}%";
+        touch.Fill(p);
         left.Fill(p.LeftStick);
         right.Fill(p.RightStick);
         shown = p;
@@ -112,22 +117,9 @@ sealed class ControlPage : IPage
 
     Row MakeRow(PadInput from)
     {
-        var target = new ComboBox { Width = 148 };
-        foreach (var to in ButtonMap.Inputs) target.Items.Add(Name(to));
-        target.Items.Add(L.T("Off", "Mati"));
-        AutomationProperties.SetName(target, Name(from));
-        target.SelectionChanged += (_, _) =>
-        {
-            var i = target.SelectedIndex;
-            if (i >= 0) Set(p => p with { Buttons = p.Buttons.With(from, i < ButtonMap.Inputs.Length ? (PadInput)i : null) });
-        };
-        // Otherwise scrolling the page over a dropdown would change a button by accident
-        target.PreviewMouseWheel += (_, e) =>
-        {
-            if (target.IsDropDownOpen) return;
-            e.Handled = true;
-            (target.Parent as UIElement)?.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
-        };
+        var target = Ui.Pick(Name(from), [.. ButtonMap.Inputs.Select(Name), L.T("Off", "Mati")],
+            i => Set(p => p with { Buttons = p.Buttons.With(from, i < ButtonMap.Inputs.Length ? (PadInput)i : null) }));
+        target.Width = 148;
 
         var label = Ui.T(Name(from));
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -151,7 +143,7 @@ sealed class ControlPage : IPage
         _ => Enum.TryParse<PadButtons>(i.ToString(), out var bit) && (s.Buttons & bit) != 0,
     };
 
-    static string Name(PadInput i) => i switch
+    public static string Name(PadInput i) => i switch
     {
         PadInput.Cross => "✕",
         PadInput.Circle => "○",

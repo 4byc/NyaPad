@@ -74,6 +74,8 @@ public sealed record Profile
     public StickSettings LeftStick { get; init; } = new();
     public StickSettings RightStick { get; init; } = new();
     public int Rumble { get; init; } = 100; // 0 to 100
+    public TouchpadSettings Touchpad { get; init; } = new();
+    public GyroSettings Gyro { get; init; } = new();
 
     /// <summary>The same profile with every value in its allowed range; files can be edited by hand.</summary>
     public Profile Checked()
@@ -86,6 +88,8 @@ public sealed record Profile
             LeftStick = Checked(LeftStick),
             RightStick = Checked(RightStick),
             Rumble = Math.Clamp(Rumble, 0, 100),
+            Touchpad = (Touchpad ?? new()) with { Speed = Math.Clamp(Touchpad?.Speed ?? 50, 1, 100) },
+            Gyro = (Gyro ?? new()) with { Speed = Math.Clamp(Gyro?.Speed ?? 50, 1, 100) },
         };
     }
 

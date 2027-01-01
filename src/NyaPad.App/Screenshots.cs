@@ -92,15 +92,17 @@ static class Screenshots
             Buttons = p.Buttons.With(PadInput.Cross, PadInput.L2).With(PadInput.Circle, null),
             LeftStick = new() { DeadZone = 20, Curve = StickCurve.Smooth },
             Rumble = 40,
+            Touchpad = new() { Layout = TouchLayout.Corners, Mouse = true },
+            Gyro = new() { Mode = GyroMode.WhileL2 },
         });
         ((ControlPage)window.PageOf(Page.Control)).OpenAdvanced();
-        Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1200);
-        Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 1500);
+        Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1800);
+        Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 2100);
         var check = ((ControlPage)window.PageOf(Page.Control)).Check;
         check.Use(Drift(0.6, 3), Drift(4.2, 3));
-        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 884, 1300);
+        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 884, 1800);
         check.Use(Drift(0.6, 2), Drift(4.2, 1));
-        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 1700);
+        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 2200);
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);

@@ -1,0 +1,136 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using NyaPad.Core;
+
+namespace NyaPad.App;
+
+/// <summary>"Touchpad and motion" on the controls page: click areas, and moving the mouse by finger or by tilting.</summary>
+sealed class TouchCard
+{
+    static (string Name, TouchLayout Layout)[] Layouts =>
+        [(L.T("Whole pad", "Utuh"), TouchLayout.Whole), (L.T("Left and right", "Kiri dan kanan"), TouchLayout.LeftRight), (L.T("Four corners", "Empat sudut"), TouchLayout.Corners)];
+    static (string Name, GyroMode Mode)[] Gyros =>
+        [(L.T("Off", "Mati"), GyroMode.Off), (L.T("While holding L2", "Saat L2 ditahan"), GyroMode.WhileL2), (L.T("Always", "Selalu"), GyroMode.Always)];
+
+    readonly RadioButton[] layouts, gyros;
+    readonly (TouchZone Zone, Border Frame, TextBlock Label, ComboBox Action)[] zones;
+    readonly Grid pad = new() { MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 6) };
+    readonly TextBlock hint = Ui.T("", 12.5, Theme.Muted, top: 2);
+    readonly CheckBox slide;
+    readonly Slider touchSpeed = Ui.Bar(L.T("Touchpad speed", "Kecepatan touchpad"), 100, 5), gyroSpeed = Ui.Bar(L.T("Motion speed", "Kecepatan gerak"), 100, 5);
+    readonly TextBlock touchText = Ui.T("", fg: Theme.Muted), gyroText = Ui.T("", fg: Theme.Muted);
+    readonly DockPanel touchRow, gyroRow;
+    TouchpadSettings shown = new();
+
+    public FrameworkElement View { get; }
+
+    public TouchCard(Action<Func<Profile, Profile>> set)
+    {
+        void Touch(Func<TouchpadSettings, TouchpadSettings> change) => set(p => p with { Touchpad = change(p.Touchpad) });
+
+        layouts = Choices("touch", Layouts, l => Touch(t => t with { Layout = l }));
+        gyros = Choices("gyro", Gyros, m => set(p => p with { Gyro = p.Gyro with { Mode = m } }));
+        zones = [.. Enum.GetValues<TouchZone>().Select(z =>
+        {
+            var action = Ui.Pick(ZoneName(z, TouchLayout.Corners), Enum.GetValues<TouchAction>().Select(Name), i => Touch(t => With(t, z, (TouchAction)i)));
+            var label = Ui.T("", 12, Theme.Muted);
+            label.Margin = new Thickness(0, 0, 0, 4);
+            var frame = new Border { Child = Ui.Stack(label, action), Padding = new Thickness(12, 10, 12, 12), BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 6) };
+            Grid.SetColumn(frame, z is TouchZone.TopRight or TouchZone.BottomRight ? 1 : 0);
+            Grid.SetRow(frame, z is TouchZone.BottomLeft or TouchZone.BottomRight ? 1 : 0);
+            pad.Children.Add(frame);
+            return (z, frame, label, action);
+        })];
+        for (var i = 0; i < 2; i++)
+        {
+            pad.ColumnDefinitions.Add(new ColumnDefinition());
+            pad.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        slide = Ui.Check(L.T("Move the mouse with a finger", "Gerakkan mouse dengan jari"), on => Touch(t => t with { Mouse = on }));
+        slide.Margin = new Thickness(0, 10, 0, 4);
+        (touchSpeed.Minimum, gyroSpeed.Minimum) = (1, 1);
+        touchSpeed.ValueChanged += (_, _) => Touch(t => t with { Speed = (int)Math.Round(touchSpeed.Value) });
+        gyroSpeed.ValueChanged += (_, _) => set(p => p with { Gyro = p.Gyro with { Speed = (int)Math.Round(gyroSpeed.Value) } });
+        touchRow = Ui.Row(L.T("Speed", "Kecepatan"), touchSpeed, touchText);
+        gyroRow = Ui.Row(L.T("Speed", "Kecepatan"), gyroSpeed, gyroText);
+
+        var gyroTitle = Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true, top: 16);
+        View = Ui.Card(Ui.Stack(
+            Ui.T("Touchpad", 15, bold: true),
+            Ui.Row(L.T("Click areas", "Area klik"), Ui.Wrap(layouts)),
+            pad,
+            hint,
+            slide,
+            touchRow,
+            gyroTitle,
+            Ui.Row(L.T("Aim mouse", "Arahkan mouse"), Ui.Wrap(gyros)),
+            gyroRow,
+            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10)));
+    }
+
+    public void Show(EngineStatus s)
+    {
+        // The area under the finger lights up
+        var at = s.Input.Touch;
+        foreach (var z in zones)
+            z.Frame.Background = at.Down && TouchClick.Zone(at, shown.Layout) == z.Zone ? Theme.NavSelected : Brushes.Transparent;
+    }
+
+    public void Fill(Profile p)
+    {
+        var t = shown = p.Touchpad;
+        foreach (var (button, l) in layouts.Zip(Layouts)) button.IsChecked = l.Layout == t.Layout;
+        foreach (var (button, g) in gyros.Zip(Gyros)) button.IsChecked = g.Mode == p.Gyro.Mode;
+        pad.Show(t.Layout != TouchLayout.Whole);
+        foreach (var z in zones)
+        {
+            z.Frame.Show(t.Layout == TouchLayout.Corners || z.Zone is TouchZone.TopLeft or TouchZone.TopRight);
+            z.Label.Text = ZoneName(z.Zone, t.Layout);
+            z.Action.SelectedIndex = (int)t[z.Zone];
+        }
+        hint.Text = t.Layout != TouchLayout.Whole ? L.T("Press the touchpad down in an area. A light touch doesn't click.", "Tekan touchpad sampai klik di salah satu area. Sentuhan ringan tidak dihitung klik.")
+            : t.Mouse ? L.T("A click is the left mouse button.", "Klik menjadi klik kiri mouse.")
+            : L.T("A click is one button, set under Buttons above.", "Klik menjadi satu tombol, diatur di bagian Tombol di atas.");
+        slide.IsChecked = t.Mouse;
+        touchRow.Show(t.Mouse);
+        gyroRow.Show(p.Gyro.Mode != GyroMode.Off);
+        (touchSpeed.Value, touchText.Text) = (t.Speed, $"{t.Speed}%");
+        (gyroSpeed.Value, gyroText.Text) = (p.Gyro.Speed, $"{p.Gyro.Speed}%");
+    }
+
+    static RadioButton[] Choices<T>(string group, (string Name, T Value)[] items, Action<T> picked) => [.. items.Select(i =>
+    {
+        var b = Ui.Radio("Choice", group, i.Name, () => picked(i.Value));
+        b.Content = i.Name;
+        return b;
+    })];
+
+    static TouchpadSettings With(TouchpadSettings t, TouchZone zone, TouchAction action) => zone switch
+    {
+        TouchZone.TopLeft => t with { TopLeft = action },
+        TouchZone.TopRight => t with { TopRight = action },
+        TouchZone.BottomLeft => t with { BottomLeft = action },
+        _ => t with { BottomRight = action },
+    };
+
+    static string ZoneName(TouchZone zone, TouchLayout layout) => (zone, layout) switch
+    {
+        (TouchZone.TopLeft, TouchLayout.LeftRight) => L.T("Left", "Kiri"),
+        (TouchZone.TopRight, TouchLayout.LeftRight) => L.T("Right", "Kanan"),
+        (TouchZone.TopLeft, _) => L.T("Top left", "Kiri atas"),
+        (TouchZone.TopRight, _) => L.T("Top right", "Kanan atas"),
+        (TouchZone.BottomLeft, _) => L.T("Bottom left", "Kiri bawah"),
+        _ => L.T("Bottom right", "Kanan bawah"),
+    };
+
+    static string Name(TouchAction a) => a switch
+    {
+        TouchAction.Off => L.T("Off", "Mati"),
+        TouchAction.MouseLeft => L.T("Left click", "Klik kiri"),
+        TouchAction.MouseRight => L.T("Right click", "Klik kanan"),
+        TouchAction.MouseMiddle => L.T("Middle click", "Klik tengah"),
+        _ => ControlPage.Name((PadInput)(a - TouchAction.Cross)),
+    };
+}

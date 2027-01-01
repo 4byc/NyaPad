@@ -39,6 +39,9 @@ public sealed unsafe class SdlPadSource : IPadSource
         public ulong ChangedAt; // 0 = nothing new since the last Poll
         public byte Large, Small;
         public ulong RumbleSentAt;
+        public readonly int[] Contacts = new int[2]; // number of the touch each finger made
+        public int LastContact;
+        public ulong MotionAt;
     }
 
     readonly Dictionary<uint, OpenPad> open = [];
@@ -48,6 +51,8 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     /// <summary>Id, current state, and when SDL saw the change (same clock as <see cref="NowNs"/>).</summary>
     public event Action<uint, PadState, ulong>? StateChanged;
+
+    public event Action<uint, MotionSample>? Moved;
 
     /// <summary>A DS4 is there but cannot be used. The text is for the user.</summary>
     public event Action<string>? Problem;
@@ -76,6 +81,12 @@ public sealed unsafe class SdlPadSource : IPadSource
                 case SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION: Mark((uint)e.gaxis.which, e.gaxis.timestamp); break;
                 case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
                 case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP: Mark((uint)e.gbutton.which, e.gbutton.timestamp); break;
+                case SDL_EventType.SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN: Landed((uint)e.gtouchpad.which, e.gtouchpad.finger, e.gtouchpad.timestamp); break;
+                case SDL_EventType.SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+                case SDL_EventType.SDL_EVENT_GAMEPAD_TOUCHPAD_UP: Mark((uint)e.gtouchpad.which, e.gtouchpad.timestamp); break;
+                case SDL_EventType.SDL_EVENT_GAMEPAD_SENSOR_UPDATE when e.gsensor.sensor == (int)SDL_SensorType.SDL_SENSOR_GYRO:
+                    Turned((uint)e.gsensor.which, e.gsensor.data[1], e.gsensor.data[0], e.gsensor.sensor_timestamp);
+                    break;
             }
         }
 
@@ -85,7 +96,7 @@ public sealed unsafe class SdlPadSource : IPadSource
             {
                 var at = pad.ChangedAt;
                 pad.ChangedAt = 0;
-                StateChanged?.Invoke(id, Read((SDL_Gamepad*)pad.Handle), at);
+                StateChanged?.Invoke(id, Read(pad), at);
             }
             // SDL stops a rumble after its duration, but a game sets it once and expects it to last.
             if ((pad.Large | pad.Small) != 0 && NowNs - pad.RumbleSentAt > RumbleRefreshNs) SendRumble(pad);
@@ -109,6 +120,14 @@ public sealed unsafe class SdlPadSource : IPadSource
     public void SetLight(uint id, Rgb color)
     {
         if (open.TryGetValue(id, out var pad)) SDL_SetGamepadLED((SDL_Gamepad*)pad.Handle, color.R, color.G, color.B);
+    }
+
+    public void SetMotion(uint id, bool on)
+    {
+        if (!open.TryGetValue(id, out var pad)) return;
+        pad.MotionAt = 0;
+        if (!SDL_SetGamepadSensorEnabled((SDL_Gamepad*)pad.Handle, SDL_SensorType.SDL_SENSOR_GYRO, on) && on)
+            Problem?.Invoke(L.T("This controller's motion sensor can't be used.", "Sensor gerak controller ini tidak bisa dipakai."));
     }
 
     public int? BatteryPercent(uint id)
@@ -168,17 +187,32 @@ public sealed unsafe class SdlPadSource : IPadSource
         if (open.TryGetValue(id, out var pad) && pad.ChangedAt == 0) pad.ChangedAt = timestamp;
     }
 
+    void Landed(uint id, int finger, ulong timestamp)
+    {
+        if (finger is 0 or 1 && open.TryGetValue(id, out var pad)) pad.Contacts[finger] = ++pad.LastContact;
+        Mark(id, timestamp);
+    }
+
+    void Turned(uint id, float yaw, float pitch, ulong timestamp)
+    {
+        if (!open.TryGetValue(id, out var pad)) return;
+        var elapsed = pad.MotionAt == 0 || timestamp < pad.MotionAt ? 0 : timestamp - pad.MotionAt;
+        pad.MotionAt = timestamp;
+        Moved?.Invoke(id, new MotionSample(yaw, pitch, TimeSpan.FromMicroseconds(elapsed / 1000.0)));
+    }
+
     void SendRumble(OpenPad pad)
     {
         pad.RumbleSentAt = NowNs;
         SDL_RumbleGamepad((SDL_Gamepad*)pad.Handle, (ushort)(pad.Large * 257), (ushort)(pad.Small * 257), RumbleMs);
     }
 
-    static PadState Read(SDL_Gamepad* pad)
+    static PadState Read(OpenPad from)
     {
+        var pad = (SDL_Gamepad*)from.Handle;
         var buttons = PadButtons.None;
-        foreach (var (from, to) in Buttons)
-            if (SDL_GetGamepadButton(pad, from)) buttons |= to;
+        foreach (var (button, to) in Buttons)
+            if (SDL_GetGamepadButton(pad, button)) buttons |= to;
 
         return new PadState(buttons,
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX),
@@ -186,6 +220,20 @@ public sealed unsafe class SdlPadSource : IPadSource
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX),
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY),
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER),
-            SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+            SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER),
+            Finger(from));
+    }
+
+    static TouchPoint Finger(OpenPad pad)
+    {
+        var newest = new TouchPoint(false, 0, 0);
+        for (var i = 0; i < pad.Contacts.Length; i++)
+        {
+            SDLBool down;
+            float x, y, pressure;
+            if (SDL_GetGamepadTouchpadFinger((SDL_Gamepad*)pad.Handle, 0, i, &down, &x, &y, &pressure) && down && pad.Contacts[i] > newest.Contact)
+                newest = new TouchPoint(true, x, y, pad.Contacts[i]);
+        }
+        return newest;
     }
 }

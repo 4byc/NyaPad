@@ -12,10 +12,14 @@ public interface IPadSource : IDisposable
     /// <summary>A controller is there but cannot be used. The text is for the user.</summary>
     event Action<string>? Problem;
 
+    /// <summary>Movement of a controller whose motion sensor is on.</summary>
+    event Action<uint, MotionSample>? Moved;
+
     ulong NowNs { get; }
     void Poll();
     void Rumble(uint id, byte large, byte small);
     int? BatteryPercent(uint id);
     bool IsCharging(uint id);
     void SetLight(uint id, Rgb color);
+    void SetMotion(uint id, bool on);
 }

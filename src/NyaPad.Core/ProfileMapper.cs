@@ -12,7 +12,21 @@ public static class ProfileMapper
         PadButtons.Share, PadButtons.Options, PadButtons.PS, PadButtons.Touchpad, PadButtons.Up, PadButtons.Down, PadButtons.Left, PadButtons.Right,
     ];
 
-    public static PadState Map(in PadState s, Profile p)
+    /// <param name="touch">What the touchpad does instead of its own button, from <see cref="TouchClick"/>.</param>
+    public static PadState Map(in PadState s, Profile p, TouchAction? touch = null)
+    {
+        if (touch is not { } action) return MapButtons(s, p);
+        var mapped = MapButtons(s with { Buttons = s.Buttons & ~PadButtons.Touchpad }, p);
+        return action switch
+        {
+            < TouchAction.Cross => mapped,
+            TouchAction.L2 => mapped with { LeftTrigger = Full },
+            TouchAction.R2 => mapped with { RightTrigger = Full },
+            _ => mapped with { Buttons = mapped.Buttons | Bits[action - TouchAction.Cross] },
+        };
+    }
+
+    static PadState MapButtons(in PadState s, Profile p)
     {
         var (leftX, leftY) = Stick(s.LeftX, s.LeftY, p.LeftStick);
         var (rightX, rightY) = Stick(s.RightX, s.RightY, p.RightStick);

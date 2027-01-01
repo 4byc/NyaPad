@@ -14,4 +14,8 @@ public enum PadButtons : uint
 public readonly record struct PadState(
     PadButtons Buttons,
     short LeftX, short LeftY, short RightX, short RightY,
-    short LeftTrigger, short RightTrigger);
+    short LeftTrigger, short RightTrigger,
+    TouchPoint Touch = default);
+
+/// <summary>The newest finger on the touchpad. X and Y go from 0 (left, top) to 1; every new touch has its own contact number.</summary>
+public readonly record struct TouchPoint(bool Down, float X, float Y, int Contact = 0);

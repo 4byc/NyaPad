@@ -130,4 +130,31 @@ static class Ui
         row.Children.Add(control);
         return row;
     }
+
+    /// <summary>A dropdown. Picking calls <paramref name="picked"/> with the place in the list.</summary>
+    public static ComboBox Pick(string name, IEnumerable<string> items, Action<int> picked)
+    {
+        var box = new ComboBox();
+        foreach (var i in items) box.Items.Add(i);
+        AutomationProperties.SetName(box, name);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex >= 0) picked(box.SelectedIndex);
+        };
+        // Otherwise scrolling the page over a dropdown would change it by accident
+        box.PreviewMouseWheel += (_, e) =>
+        {
+            if (box.IsDropDownOpen) return;
+            e.Handled = true;
+            (box.Parent as UIElement)?.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
+        };
+        return box;
+    }
+
+    public static CheckBox Check(string text, Action<bool> changed)
+    {
+        var box = new CheckBox { Content = text, Style = (Style)Application.Current.FindResource("Check"), FontSize = 13.5 };
+        box.Click += (_, _) => changed(box.IsChecked == true);
+        return box;
+    }
 }

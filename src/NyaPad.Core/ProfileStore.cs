@@ -6,7 +6,7 @@ namespace NyaPad.Core;
 /// <summary>Keeps the profile in a JSON file. A file that cannot be used is never lost: a copy stays next to it as ".bad".</summary>
 public sealed class ProfileStore(string file)
 {
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter(allowIntegerValues: false) } };
 
     bool unread;
 

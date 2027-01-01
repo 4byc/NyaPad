@@ -93,6 +93,9 @@ public sealed class PadEngine(
             : null;
 
         (uint Pad, Rgb Color)? sentLight = null;
+        (uint Pad, bool On)? sentMotion = null;
+        var mouse = new MouseControl(parts.Mouse);
+        var click = new TouchClick();
         var charging = false;
         var nextLight = TimeSpan.Zero;
 
@@ -113,6 +116,32 @@ public sealed class PadEngine(
             status = status with { Light = color };
         }
 
+        // Sends what is pressed on the active controller to the game and the mouse
+        void Send(uint id, in PadState state)
+        {
+            var p = profile;
+            var touch = click.Update(state, p.Touchpad);
+            session.OnState(id, ProfileMapper.Map(state, p, touch));
+            mouse.Touch(state.Touch, p.Touchpad);
+            mouse.Hold(touch switch
+            {
+                TouchAction.MouseLeft => MouseButtons.Left,
+                TouchAction.MouseRight => MouseButtons.Right,
+                TouchAction.MouseMiddle => MouseButtons.Middle,
+                _ => MouseButtons.None,
+            });
+        }
+
+        // The sensor adds a lot of Bluetooth traffic, so it is on only while it is used
+        void ShowMotion()
+        {
+            if (session.ActiveId is not { } id) return;
+            var on = profile.Gyro.Mode != GyroMode.Off;
+            if (sentMotion == (id, on) || (sentMotion?.Pad != id && !on)) return;
+            sentMotion = (id, on);
+            source.SetMotion(id, on);
+        }
+
         void ShowActive()
         {
             var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
@@ -122,6 +151,9 @@ public sealed class PadEngine(
                 (measured, firstState) = (active.Id, true);
                 delay.Reset();
             }
+            click = new TouchClick();
+            mouse.Touch(default, profile.Touchpad);
+            mouse.Hold(MouseButtons.None);
             status = status with
             {
                 Pad = active,
@@ -132,6 +164,7 @@ public sealed class PadEngine(
                 MaxDelayMs = delay.MaxMs,
             };
             ShowLight();
+            ShowMotion();
         }
 
         source.Problem += text =>
@@ -165,8 +198,8 @@ public sealed class PadEngine(
         };
         source.StateChanged += (id, state, at) =>
         {
-            session.OnState(id, ProfileMapper.Map(state, profile));
             if (id != session.ActiveId) return;
+            Send(id, state);
             var ms = (source.NowNs - at) / 1e6;
             if (firstState) firstState = false; // includes hiding the controller
             else
@@ -175,6 +208,10 @@ public sealed class PadEngine(
                 total.Add(ms);
             }
             status = status with { Input = state };
+        };
+        source.Moved += (id, motion) =>
+        {
+            if (id == session.ActiveId) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
         };
         session.RumbleRequested += Rumble;
 
@@ -193,7 +230,8 @@ public sealed class PadEngine(
             {
                 // A button held during the change must not stay pressed in the game
                 applied = profile;
-                if (session.ActiveId is { } held) session.OnState(held, ProfileMapper.Map(status.Input, applied));
+                if (session.ActiveId is { } held) Send(held, status.Input);
+                ShowMotion();
             }
             if (testRumble)
             {
@@ -251,6 +289,10 @@ public sealed class PadEngine(
         {
             log?.Invoke(e.ToString()); // now: an error while cleaning up would replace it
             throw;
+        }
+        finally
+        {
+            mouse.Hold(MouseButtons.None);
         }
         log?.Invoke($"Engine stopped after {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} inputs, average {total.AverageMs:0.000} ms, maximum {total.MaxMs:0.00} ms");
     }
