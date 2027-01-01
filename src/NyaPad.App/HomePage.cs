@@ -14,7 +14,7 @@ sealed class HomePage : IPage
 {
     readonly ContentControl nya = new() { Focusable = false, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock say = Ui.T("", 18, bold: true), headline = Ui.T("", 13.5, Theme.Accent2, bold: true, top: 4), detail = Ui.T("", 13.5, Theme.Muted, top: 2);
-    readonly TextBlock output = Ui.T(L.T("Games see it as an Xbox controller", "Terbaca di game sebagai controller Xbox"), 13.5, Theme.Muted, top: 2);
+    readonly TextBlock output = Ui.T("", 13.5, Theme.Muted, top: 2);
     readonly Button action;
     readonly TextBlock notice = Ui.T("");
     readonly Border noticeCard;
@@ -60,6 +60,7 @@ sealed class HomePage : IPage
         headline.Text = StatusText.Headline(s);
         detail.Text = StatusText.Detail(s);
         output.Show(s.Pad != null);
+        output.Text = StatusText.Output(s.Output);
 
         (string label, Action run)? button = s.State switch
         {

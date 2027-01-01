@@ -26,7 +26,7 @@ public sealed class PadEngineTests : IDisposable
         {
             builds++;
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
-            return new EngineParts(() => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
+            return new EngineParts(_ => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
         new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30)));
     }
@@ -347,6 +347,49 @@ public sealed class PadEngineTests : IDisposable
         Assert.Equal(2, source.Motion.Count);
     }
 
+    [Fact]
+    public void Native_mode_leaves_the_controller_alone()
+    {
+        engine.Profile = new Profile { Gyro = new() { Mode = GyroMode.Always }, Touchpad = new() { Layout = TouchLayout.LeftRight } };
+        StartWithPad();
+        Wait(_ => source.Motion.LastOrDefault() == (1, true));
+        engine.Profile = engine.Profile with { Output = OutputMode.Native };
+        Wait(s => s.Output == OutputMode.Native);
+        Assert.Contains("unhide:A", log);
+        Assert.Equal((1u, false), source.Motion.Last());
+        Assert.Equal((0, 0), ((int)source.Rumbles.Last().Large, (int)source.Rumbles.Last().Small));
+        var lights = source.Lights.Count;
+
+        engine.Profile = engine.Profile with { Light = new() { Color = new(1, 2, 3) } };
+        source.Do(s => s.Turn(1));
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Touchpad, Touch = new(true, 0.1f, 0.1f) }));
+        Wait(s => s.Input.Buttons == PadButtons.Touchpad); // the window still shows it
+        Thread.Sleep(100);
+        Assert.Equal(lights, source.Lights.Count);
+        Assert.Empty(mouse.Clicks);
+        Assert.Equal(0, mouse.X);
+
+        engine.Profile = engine.Profile with { Output = OutputMode.PlayStation };
+        Wait(s => s.Output == OutputMode.PlayStation);
+        Wait(_ => source.Lights.LastOrDefault() == (1, new Rgb(1, 2, 3)) && source.Motion.Last() == (1, true));
+    }
+
+    [Fact]
+    public void Failed_mode_change_is_shown_and_can_be_tried_again()
+    {
+        engine.Profile = new Profile { Output = OutputMode.Native };
+        StartWithPad();
+        Assert.DoesNotContain("hide:A", log);
+        failHide = true;
+        engine.Profile = new Profile();
+        Wait(s => s.Problem != null);
+        Assert.Equal((EngineState.Running, OutputMode.Native), (engine.Status.State, engine.Status.Output));
+        failHide = false;
+        engine.Profile = new Profile { Output = OutputMode.Native };
+        engine.Profile = new Profile();
+        Wait(s => s is { Output: OutputMode.Xbox, Problem: null });
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -377,7 +420,7 @@ public sealed class PadEngineTests : IDisposable
     sealed class FakePad(ConcurrentQueue<XboxState> submitted) : IVirtualPad
     {
         public event Action<byte, byte>? Rumble { add { } remove { } }
-        public void Submit(in XboxState state) => submitted.Enqueue(state);
+        public void Submit(in PadState state) => submitted.Enqueue(XboxMapper.Map(state));
         public void Dispose() { }
     }
 

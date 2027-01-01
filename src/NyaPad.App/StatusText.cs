@@ -6,6 +6,13 @@ static class StatusText
 {
     public static string RestoreHelp => L.T("Close HidHide Configuration Client if it's open, then open Settings and click Restore controller.", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu buka Pengaturan dan klik Pulihkan controller.");
 
+    public static string Output(OutputMode mode) => mode switch
+    {
+        OutputMode.PlayStation => L.T("Games see it as a PlayStation controller", "Terbaca di game sebagai controller PlayStation"),
+        OutputMode.Native => L.T("Games use it directly (Original mode)", "Dipakai langsung oleh game (mode Asli)"),
+        _ => L.T("Games see it as an Xbox controller", "Terbaca di game sebagai controller Xbox"),
+    };
+
     public static string Headline(EngineStatus s) => s switch
     {
         { State: EngineState.DriverMissing } => L.T($"{s.MissingDriver} isn't installed", $"{s.MissingDriver} belum terpasang"),

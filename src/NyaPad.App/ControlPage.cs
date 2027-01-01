@@ -18,6 +18,8 @@ sealed class ControlPage : IPage
     readonly StickPart left, right;
     readonly CheckCard check;
     readonly TouchCard touch;
+    readonly OutputCard output;
+    readonly FrameworkElement[] unused; // cards that do nothing in the original mode
     public CheckCard Check => check;
     readonly Border advanced;
     readonly Button toggle;
@@ -36,6 +38,7 @@ sealed class ControlPage : IPage
         left = new StickPart(L.T("Left stick", "Stik kiri"), "left", change => Set(p => p with { LeftStick = change(p.LeftStick) }));
         right = new StickPart(L.T("Right stick", "Stik kanan"), "right", change => Set(p => p with { RightStick = change(p.RightStick) }));
 
+        output = new OutputCard(Set);
         touch = new TouchCard(Set);
         check = new CheckCard((l, r) => Set(p => p with
         {
@@ -49,18 +52,23 @@ sealed class ControlPage : IPage
         toggle.HorizontalAlignment = HorizontalAlignment.Left;
         toggle.Margin = new Thickness(0, 0, 0, 14);
 
-        View = Ui.Stack(
-            Ui.Title(L.T("Controls", "Kontrol")),
-            Ui.Card(Ui.Stack(
+        var buttons = Ui.Card(Ui.Stack(
                 Ui.T(L.T("Buttons", "Tombol"), 15, bold: true),
                 Ui.T(L.T("Press a button on the controller to find it here.", "Tekan tombol di controller untuk mencarinya di sini."), fg: Theme.Muted, top: 2),
                 Spaced(Ui.Wrap(rows.Select(r => r.Frame))),
                 noConfirm,
-                Ui.Buttons(reset))),
-            Ui.Card(Ui.Stack(
+                Ui.Buttons(reset)));
+        var shake = Ui.Card(Ui.Stack(
                 Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
-                Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble)))),
+                Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble))));
+        unused = [buttons, shake, touch.View, advanced];
+
+        View = Ui.Stack(
+            Ui.Title(L.T("Controls", "Kontrol")),
+            output.View,
+            buttons,
+            shake,
             touch.View,
             check.View,
             toggle,
@@ -99,6 +107,8 @@ sealed class ControlPage : IPage
         reset.IsEnabled = !p.Buttons.Equals(ButtonMap.Default);
         reset.Opacity = reset.IsEnabled ? 1 : 0.45;
         noConfirm.Show(!ButtonMap.Inputs.Any(i => p.Buttons[i] is PadInput.Cross or PadInput.Circle));
+        output.Fill(p.Output);
+        foreach (var card in unused) card.Enable(p.Output != OutputMode.Native);
         rumble.Value = p.Rumble;
         rumbleText.Text = p.Rumble == 0 ? L.T("Off", "Mati") : $"{p.Rumble}%";
         touch.Fill(p);

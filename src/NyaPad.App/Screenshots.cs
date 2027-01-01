@@ -96,13 +96,18 @@ static class Screenshots
             Gyro = new() { Mode = GyroMode.WhileL2 },
         });
         ((ControlPage)window.PageOf(Page.Control)).OpenAdvanced();
-        Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1800);
-        Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 2100);
+        Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1950);
+        Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 2250);
         var check = ((ControlPage)window.PageOf(Page.Control)).Check;
         check.Use(Drift(0.6, 3), Drift(4.2, 3));
-        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 884, 1800);
+        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 884, 1950);
         check.Use(Drift(0.6, 2), Drift(4.2, 1));
-        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 2200);
+        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 2350);
+        Sample.Change(_ => new Profile { Output = OutputMode.Native });
+        Picture(window, Path.Combine(folder, "kontrol-asli.png"), 884, 1400);
+        window.Open(Page.Light);
+        Picture(window, Path.Combine(folder, "lampu-asli.png"), 604, 800);
+        Sample.Change(_ => new Profile());
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);

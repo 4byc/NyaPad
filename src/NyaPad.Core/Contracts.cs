@@ -3,10 +3,13 @@ namespace NyaPad.Core;
 /// <summary>A connected controller. Id is only valid while connected; InstanceId is the Windows device id.</summary>
 public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBluetooth);
 
+/// <summary>What games see: a virtual Xbox or PlayStation controller, or the real controller itself.</summary>
+public enum OutputMode { Xbox, PlayStation, Native }
+
 /// <summary>The virtual controller that games see.</summary>
 public interface IVirtualPad : IDisposable
 {
-    void Submit(in XboxState state);
+    void Submit(in PadState state);
 
     /// <summary>Large and small motor strength asked for by the game. May be raised on any thread.</summary>
     event Action<byte, byte>? Rumble;

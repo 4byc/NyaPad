@@ -79,7 +79,7 @@ public sealed class PadEngine(
         var parts = build();
         using var resources = parts.Resources;
         using var source = parts.CreateSource();
-        using var session = new PadSession(parts.CreatePad, parts.Hider, timing.KeepAlive);
+        using var session = new PadSession(parts.CreatePad, parts.Hider, timing.KeepAlive, profile.Output);
 
         var clock = Stopwatch.StartNew();
         var delay = new LatencyMeter(); // of the active controller, for the window
@@ -108,7 +108,7 @@ public sealed class PadEngine(
         void ShowLight()
         {
             nextLight = clock.Elapsed + LightInterval;
-            if (session.ActiveId is not { } id) return;
+            if (session.Mode == OutputMode.Native || session.ActiveId is not { } id) return;
             var color = LightEffect.At(profile.Light, clock.Elapsed, status.Battery, charging);
             if (sentLight == (id, color)) return;
             sentLight = (id, color);
@@ -119,6 +119,7 @@ public sealed class PadEngine(
         // Sends what is pressed on the active controller to the game and the mouse
         void Send(uint id, in PadState state)
         {
+            if (session.Mode == OutputMode.Native) return; // games read the controller themselves
             var p = profile;
             var touch = click.Update(state, p.Touchpad);
             session.OnState(id, ProfileMapper.Map(state, p, touch));
@@ -136,10 +137,39 @@ public sealed class PadEngine(
         void ShowMotion()
         {
             if (session.ActiveId is not { } id) return;
-            var on = profile.Gyro.Mode != GyroMode.Off;
+            var on = profile.Gyro.Mode != GyroMode.Off && session.Mode != OutputMode.Native;
             if (sentMotion == (id, on) || (sentMotion?.Pad != id && !on)) return;
             sentMotion = (id, on);
             source.SetMotion(id, on);
+        }
+
+        void ChangeMode(OutputMode next)
+        {
+            try
+            {
+                if (next == OutputMode.Native)
+                {
+                    // Nothing of ours may stay on in the controller or the mouse
+                    mouse.Hold(MouseButtons.None);
+                    mouse.Touch(default, profile.Touchpad);
+                    if (session.ActiveId is { } id)
+                    {
+                        source.Rumble(id, 0, 0);
+                        source.SetMotion(id, false);
+                    }
+                    sentMotion = null;
+                    sentLight = null;
+                }
+                session.SetMode(next);
+                status = status with { Output = session.Mode, Problem = lasting };
+                log?.Invoke($"Output: {next}");
+            }
+            catch (HideFailedException e)
+            {
+                log?.Invoke($"Output {next}: {e}");
+                status = status with { Problem = L.T("Couldn't change what games see. Close HidHide Configuration Client if it's open, then choose another mode and this one again.", "Gagal mengganti mode. Tutup HidHide Configuration Client kalau sedang terbuka, lalu pilih mode lain dan pilih mode ini lagi.") };
+            }
+            ShowLight();
         }
 
         void ShowActive()
@@ -211,11 +241,11 @@ public sealed class PadEngine(
         };
         source.Moved += (id, motion) =>
         {
-            if (id == session.ActiveId) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
+            if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
         };
         session.RumbleRequested += Rumble;
 
-        status = status with { State = EngineState.Running, Problem = lasting };
+        status = status with { State = EngineState.Running, Problem = lasting, Output = session.Mode };
         log?.Invoke($"Engine running, {parts.Restored} controller(s) restored from the last session");
 
         var nextBattery = timing.Battery;
@@ -230,13 +260,14 @@ public sealed class PadEngine(
             {
                 // A button held during the change must not stay pressed in the game
                 applied = profile;
+                if (applied.Output != session.Mode) ChangeMode(applied.Output);
                 if (session.ActiveId is { } held) Send(held, status.Input);
                 ShowMotion();
             }
             if (testRumble)
             {
                 testRumble = false;
-                if (session.ActiveId is { } shaken)
+                if (session.ActiveId is { } shaken && session.Mode != OutputMode.Native)
                 {
                     Rumble(shaken, TestStrength, TestStrength);
                     testEnds = clock.Elapsed + TestLength;
@@ -245,7 +276,7 @@ public sealed class PadEngine(
             if (testEnds <= clock.Elapsed)
             {
                 testEnds = null;
-                if (session.ActiveId is { } shaken) Rumble(shaken, 0, 0);
+                if (session.ActiveId is { } shaken && session.Mode != OutputMode.Native) Rumble(shaken, 0, 0);
             }
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };

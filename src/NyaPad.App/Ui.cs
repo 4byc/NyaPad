@@ -157,4 +157,7 @@ static class Ui
         box.Click += (_, _) => changed(box.IsChecked == true);
         return box;
     }
+
+    /// <summary>Dims what does not apply now.</summary>
+    public static void Enable(this FrameworkElement e, bool on) => (e.IsEnabled, e.Opacity) = (on, on ? 1 : 0.45);
 }

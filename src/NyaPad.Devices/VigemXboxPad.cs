@@ -20,8 +20,9 @@ public sealed class VigemXboxPad : IVirtualPad
         controller.Connect();
     }
 
-    public void Submit(in XboxState s)
+    public void Submit(in PadState state)
     {
+        var s = XboxMapper.Map(state);
         controller.SetButtonsFull(s.Buttons);
         controller.SetAxisValue(Xbox360Axis.LeftThumbX, s.LeftX);
         controller.SetAxisValue(Xbox360Axis.LeftThumbY, s.LeftY);

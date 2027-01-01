@@ -69,6 +69,7 @@ public sealed record StickSettings
 public sealed record Profile
 {
     public static readonly Profile Default = new();
+    public OutputMode Output { get; init; }
     public LightSettings Light { get; init; } = new();
     public ButtonMap Buttons { get; init; } = ButtonMap.Default;
     public StickSettings LeftStick { get; init; } = new();

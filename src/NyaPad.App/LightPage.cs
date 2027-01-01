@@ -22,6 +22,8 @@ sealed class LightPage : IPage
     readonly TextBlock brightnessText = Ui.T("", fg: Theme.Muted);
     readonly RadioButton[] presets, modes;
     readonly CheckBox lowBattery;
+    readonly Border settings;
+    readonly Border notUsed = Ui.Card(Ui.T(L.T("Games control the light in Original mode. Choose Xbox or PlayStation under Controls to use these settings.", "Di mode Asli, lampunya diatur oleh game. Pilih Xbox atau PlayStation di Kontrol supaya pengaturan ini berlaku.")), Theme.WarnSoft, Theme.Warn);
     readonly Stopwatch clock = Stopwatch.StartNew();
     LightSettings? shown;
     bool filling;
@@ -49,20 +51,25 @@ sealed class LightPage : IPage
         lowBattery = new CheckBox { Content = L.T("Turn red when the battery is low", "Merah kalau baterai tinggal sedikit"), Style = (Style)Application.Current.FindResource("Check"), FontSize = 13.5, Margin = new Thickness(0, 16, 0, 0) };
         lowBattery.Click += (_, _) => Set(s => s with { LowBatteryWarning = lowBattery.IsChecked == true });
 
-        View = Ui.Stack(
-            Ui.Title(L.T("Light", "Lampu")),
-            Ui.Card(pad),
-            Ui.Card(Ui.Stack(
+        settings = Ui.Card(Ui.Stack(
                 Ui.Row(L.T("Effect", "Efek"), Ui.Wrap(modes)),
                 Ui.Row(L.T("Presets", "Pilihan"), Ui.Wrap(presets)),
                 Ui.Row(L.T("Color", "Warna"), hue),
                 Ui.Row(L.T("Saturation", "Kepekatan"), saturation),
                 Ui.Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
-                lowBattery)));
+                lowBattery));
+        View = Ui.Stack(
+            Ui.Title(L.T("Light", "Lampu")),
+            Ui.Card(pad),
+            notUsed,
+            settings);
     }
 
     public void Show(EngineStatus s)
     {
+        var native = profile.Current.Output == OutputMode.Native;
+        settings.Enable(!native);
+        notUsed.Show(native);
         var light = profile.Current.Light;
         if (light != shown) Fill(light);
         // Without a controller the drawing still shows what the light would do

@@ -1,3 +1,5 @@
+using Nefarius.Utilities.DeviceManagement.Exceptions;
+using Nefarius.Utilities.DeviceManagement.PnP;
 using NyaPad.Core;
 using SDL;
 using static SDL.SDL3;
@@ -154,8 +156,10 @@ public sealed unsafe class SdlPadSource : IPadSource
         try
         {
             instanceId = DevicePath.ToInstanceId(SDL_GetGamepadPathForID(id) ?? "");
+            // A virtual DS4, ours or another program's, has the same numbers as a real one. Using our own would be a loop.
+            if (PnPDevice.GetDeviceByInstanceId(instanceId).IsVirtual()) return;
         }
-        catch (FormatException e)
+        catch (Exception e) when (e is FormatException or PnPDeviceNotFoundException or ConfigManagerException)
         {
             Problem?.Invoke(L.T($"{name} can't be used: {e.Message}", $"{name} tidak bisa dipakai: {e.Message}"));
             return;

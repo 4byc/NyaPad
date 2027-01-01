@@ -16,10 +16,10 @@ public class PadSessionTests
     public PadSessionTests()
     {
         hider = new FakeHider(log);
-        session = new PadSession(() =>
+        session = new PadSession(mode =>
         {
-            log.Add("create");
-            var pad = new FakePad();
+            log.Add(mode == OutputMode.Xbox ? "create" : "create:" + mode);
+            var pad = new FakePad(log);
             pads.Add(pad);
             return pad;
         }, hider, TimeSpan.FromSeconds(60));
@@ -134,7 +134,7 @@ public class PadSessionTests
         session.OnDisconnected(1, TimeSpan.Zero);
         log.Clear();
         session.Dispose();
-        Assert.Equal(["unhide:A", "unhide:B"], log);
+        Assert.Equal(["remove", "unhide:A", "unhide:B"], log);
         Assert.True(pads[0].Disposed);
     }
 
@@ -184,18 +184,119 @@ public class PadSessionTests
         Assert.Equal(0, got);
     }
 
-    sealed class FakePad : IVirtualPad
+    [Fact]
+    public void Changing_the_virtual_pad_keeps_the_real_one_hidden()
+    {
+        session.OnConnected(A);
+        log.Clear();
+        session.SetMode(OutputMode.PlayStation);
+        Assert.Equal(["remove", "create:PlayStation"], log);
+        session.OnState(1, CrossDown);
+        Assert.Equal(0x1000, pads[1].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void Native_removes_the_virtual_pad_before_showing_the_real_ones()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        log.Clear();
+        session.SetMode(OutputMode.Native);
+        Assert.Equal(["remove", "unhide:A", "unhide:B"], log);
+        Assert.Equal(1u, session.ActiveId);
+        Assert.False(session.HasVirtualPad);
+    }
+
+    [Fact]
+    public void Leaving_native_hides_the_real_ones_before_creating_a_virtual_pad()
+    {
+        session.SetMode(OutputMode.Native);
+        session.OnConnected(A);
+        session.OnConnected(B);
+        Assert.Empty(log);
+        session.SetMode(OutputMode.Xbox);
+        Assert.Equal(["hide:A", "hide:B", "create"], log);
+    }
+
+    [Fact]
+    public void Mode_chosen_without_a_controller_counts_for_the_next_one()
+    {
+        session.SetMode(OutputMode.PlayStation);
+        Assert.Empty(log);
+        session.OnConnected(A);
+        Assert.Equal(["hide:A", "create:PlayStation"], log);
+    }
+
+    [Fact]
+    public void Mode_changed_while_waiting_for_the_controller_to_return()
+    {
+        session.OnConnected(A);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.SetMode(OutputMode.PlayStation);
+        Assert.False(session.HasVirtualPad);
+        session.OnConnected(A with { Id = 7 });
+        Assert.Equal(["hide:A", "create", "remove", "create:PlayStation"], log);
+    }
+
+    [Fact]
+    public void Same_mode_changes_nothing()
+    {
+        session.OnConnected(A);
+        log.Clear();
+        session.SetMode(OutputMode.Xbox);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Leaving_native_stays_native_when_hiding_fails()
+    {
+        session.SetMode(OutputMode.Native);
+        session.OnConnected(A);
+        hider.FailHide = true;
+        Assert.Throws<HideFailedException>(() => session.SetMode(OutputMode.Xbox));
+        Assert.Equal(OutputMode.Native, session.Mode);
+        Assert.False(session.HasVirtualPad);
+        hider.FailHide = false;
+        session.SetMode(OutputMode.Xbox);
+        Assert.Equal(["hide:A", "create"], log);
+    }
+
+    [Fact]
+    public void Leaving_native_shows_the_first_again_when_the_second_cannot_be_hidden()
+    {
+        session.SetMode(OutputMode.Native);
+        session.OnConnected(A);
+        session.OnConnected(B);
+        hider.FailOne = "B";
+        Assert.Throws<HideFailedException>(() => session.SetMode(OutputMode.Xbox));
+        Assert.Equal(["hide:A", "unhide:A"], log);
+    }
+
+    [Fact]
+    public void Going_native_keeps_the_old_mode_working_when_showing_fails()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        hider.FailUnhide = "B";
+        log.Clear();
+        Assert.Throws<HideFailedException>(() => session.SetMode(OutputMode.Native));
+        Assert.Equal(["remove", "unhide:A", "hide:A", "create"], log);
+        Assert.Equal(OutputMode.Xbox, session.Mode);
+    }
+
+    sealed class FakePad(List<string> log) : IVirtualPad
     {
         public List<XboxState> Sent { get; } = [];
         public bool Disposed { get; private set; }
         public event Action<byte, byte>? Rumble;
-        public void Submit(in XboxState state) => Sent.Add(state);
+        public void Submit(in PadState state) => Sent.Add(XboxMapper.Map(state));
         public void RaiseRumble(byte large, byte small) => Rumble?.Invoke(large, small);
         public bool FailDispose { get; set; }
 
         public void Dispose()
         {
             if (FailDispose) throw new InvalidOperationException("bus gone");
+            log.Add("remove");
             Disposed = true;
         }
     }
@@ -204,10 +305,11 @@ public class PadSessionTests
     {
         public bool FailHide { get; set; }
         public string? FailUnhide { get; set; }
+        public string? FailOne { get; set; }
 
         public void Hide(string id)
         {
-            if (FailHide) throw new InvalidOperationException("denied");
+            if (FailHide || FailOne == id) throw new InvalidOperationException("denied");
             log.Add("hide:" + id);
         }
 

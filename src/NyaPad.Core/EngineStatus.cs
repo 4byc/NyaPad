@@ -28,7 +28,8 @@ public sealed record EngineStatus(
     double MaxDelayMs = 0,
     string? Problem = null,
     bool RestoreFailed = false,
-    Rgb Light = default)
+    Rgb Light = default,
+    OutputMode Output = OutputMode.Xbox)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 
@@ -38,7 +39,7 @@ public sealed record EngineStatus(
 
 /// <summary>What the engine runs on. Resources are disposed last.</summary>
 public sealed record EngineParts(
-    Func<IVirtualPad> CreatePad, IDeviceHider Hider, Func<IPadSource> CreateSource,
+    Func<OutputMode, IVirtualPad> CreatePad, IDeviceHider Hider, Func<IPadSource> CreateSource,
     int Restored, string? DamagedLedger, IDisposable Resources, IMouse Mouse);
 
 public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts, TimeSpan Delay)
