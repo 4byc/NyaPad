@@ -13,4 +13,16 @@ DS4 v2 lewat Bluetooth, Windows 11, 2027-01-01. NyaPad dipasang dengan `tools/Pa
 
 Tes main 30 menit dihapus atas permintaan pemilik.
 
-Setelah tes ini, tiga temuan pemeriksa diperbaiki: gagal dibuka tidak lagi meninggalkan NyaPad yang tak terlihat, error memunculkan pemberitahuan, dan NyaPad tidak lagi bilang controller sudah kembali kalau pemulihannya gagal. Versi dengan perbaikan ini belum dicoba di hardware.
+Setelah tes ini, tiga temuan pemeriksa diperbaiki: gagal dibuka tidak lagi meninggalkan NyaPad yang tak terlihat, error memunculkan pemberitahuan, dan NyaPad tidak lagi bilang controller sudah kembali kalau pemulihannya gagal. Versi ini sudah dipasang dan dicoba: DS4 tersambung dan tersembunyi, berhenti dengan rapi, dan tetap terbuka walau `settings.json` sedang dikunci program lain (setup muncul lagi sekali, isi file tidak berubah). Pemberitahuan error dan pemulihan yang gagal hanya diuji lewat tes otomatis.
+
+Catatan kecil yang ditunda:
+
+- "Mulai lagi" tepat setelah mesin telat berhenti perlu diklik dua kali.
+- Layar "Beres!" di setup bisa kembali ke langkah sebelumnya kalau controller putus.
+- "Cek lagi" tidak memberi pesan kalau driver masih belum ada.
+- Tautan atau folder yang gagal dibuka hanya dicatat di log.
+- Jalan bersama Windows dari build lama terlihat mati, padahal masih jalan.
+- `Pasang.ps1` tidak memeriksa apakah entri HidHide lama benar-benar terhapus.
+- Registry dibaca terus selama halaman Pengaturan terbuka.
+
+Permintaan pemilik untuk tahap 3: atur warna lampu DS4, dikerjakan paling dulu.
