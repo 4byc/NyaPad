@@ -25,6 +25,7 @@ sealed class ControlPage : IPage
     readonly FrameworkElement[] unused; // cards that do nothing in the original mode
     public CheckCard Check => check;
     readonly Tabs tabs;
+    public ControlSection Section => (ControlSection)tabs.Current;
     public void Open(ControlSection section) => tabs.Open((int)section);
     readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under Mode to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Mode supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
     Profile? shown;

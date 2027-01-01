@@ -7,6 +7,7 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     static readonly TimeSpan ReopenTime = TimeSpan.FromSeconds(60);
 
     int? followed; // the profile whose game is running
+    readonly List<int> open = []; // profiles whose app is open, the newest last
     TimeSpan? closedAt; // when that game closed, while its profile waits for it to be opened again
 
     public ProfileSet Set { get; private set; } = ProfileSet.From(Profile.Default);
@@ -39,14 +40,33 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     }
 
     /// <summary>Makes a copy of the active profile and selects it.</summary>
-    public void Add(string name)
+    public void Add(string name) => Add(name, Current);
+
+    void Add(string name, Profile from)
     {
         var (unique, n) = (name, 2);
         while (Set.Items.Any(i => i.Name == unique)) unique = $"{name} {n++}";
         var id = Set.Items.Max(i => i.Id) + 1;
-        Edit(Set with { Items = [.. Set.Items, new ProfileEntry(id, unique, null, Current)] });
+        Edit(Set with { Items = [.. Set.Items, new ProfileEntry(id, unique, null, from)] });
         Select(id);
     }
+
+    /// <summary>An open app was chosen: uses its profile, or makes one for it with the default settings.</summary>
+    /// <param name="game">Process name.</param>
+    public void Pick(string game, string name, string? file)
+    {
+        if (Set.Items.FirstOrDefault(i => Same(i.Game, game)) is { } known)
+        {
+            if (file != null) Update(known.Id, i => i with { File = file });
+            Select(known.Id);
+            return;
+        }
+        Add(name, Set.Items[0].Profile);
+        SetGame(Active.Id, game, file);
+    }
+
+    /// <summary>Whether the app of this profile is open, as of the last <see cref="Follow"/>.</summary>
+    public bool IsLive(int id) => open.Contains(id);
 
     public void Rename(int id, string name)
     {
@@ -55,11 +75,11 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     }
 
     /// <param name="game">Process name, or null for none. Another profile that had it loses it.</param>
-    public void SetGame(int id, string? game)
+    public void SetGame(int id, string? game, string? file = null)
     {
         if (id == ProfileEntry.DefaultId) return;
-        if (game != null && Set.Items.FirstOrDefault(i => i.Id != id && Same(i.Game, game)) is { } other) Update(other.Id, i => i with { Game = null });
-        Update(id, i => i with { Game = game });
+        if (game != null && Set.Items.FirstOrDefault(i => i.Id != id && Same(i.Game, game)) is { } other) Update(other.Id, i => i with { Game = null, File = null });
+        Update(id, i => i with { Game = game, File = file ?? (Same(i.Game, game ?? "") ? i.File : null) });
     }
 
     public void Delete(int id)
@@ -73,23 +93,27 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     /// <summary>A game's profile is active because of that game, so <see cref="Follow"/> must go on.</summary>
     public bool Following => followed != null;
 
-    /// <summary>Switches to a game's profile when it starts, and back when it closes. When that changes the mode, it waits a minute:
+    /// <summary>Switches to a game's profile when it starts, and back when it closes. Of several open ones the newest counts. When that changes the mode, it waits a minute:
     /// a game that only looks for controllers at its start must find the same one when it is opened again.</summary>
     /// <param name="running">The names of all running processes.</param>
     /// <param name="now">From any clock that only goes forward.</param>
     public void Follow(IEnumerable<string> running, TimeSpan now = default)
     {
         var names = running.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        bool Runs(ProfileEntry? i) => i?.Game != null && names.Contains(i.Game);
+        var ids = Set.Items.Where(i => i.Game != null && names.Contains(i.Game)).Select(i => i.Id).ToList();
+        var opened = ids.Except(open).ToList();
+        open.RemoveAll(id => !ids.Contains(id));
+        open.AddRange(opened);
 
-        if (followed is { } id && Runs(Set.Find(id)))
+        if (opened.Count == 0 && followed == null) return;
+        if (opened.Count == 0 && ids.Contains(followed!.Value))
         {
             closedAt = null;
             return;
         }
-        var next = Set.Items.FirstOrDefault(Runs);
-        if (next == null && followed == null) return;
-        if (next == null && Active.Id == followed && Active.Game != null && Set.Find(Set.Selected == followed ? ProfileEntry.DefaultId : Set.Selected)!.Profile.Output != Current.Output)
+        int? next = open.Count > 0 ? open[^1] : null;
+        var target = next ?? (Set.Selected == followed ? ProfileEntry.DefaultId : Set.Selected);
+        if (opened.Count == 0 && Active.Id == followed && Active.Game != null && Set.Find(target)!.Profile.Output != Current.Output)
         {
             closedAt ??= now;
             if (now - closedAt < ReopenTime) return;
@@ -97,11 +121,10 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
         closedAt = null;
         // A game's profile chosen by hand, for example to edit it, is not one to return to
         if (followed != null && Set.Selected == followed) Edit(Set with { Selected = ProfileEntry.DefaultId });
-        followed = next?.Id;
-        var target = next?.Id ?? Set.Selected;
+        followed = next;
         if (Active.Id == target) return;
         Activate(target);
-        log($"Profile: {target}{(next == null ? "" : $" for {next.Game}")}");
+        log($"Profile: {target}{(next == null ? "" : $" for {Active.Game}")}");
     }
 
     static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -130,6 +153,7 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
             if (store.Unread) return;
             log("Settings read");
             (Set, Unsaved, followed, closedAt) = (set, false, null, null);
+            open.Clear();
             Activate(Set.Selected);
             return;
         }

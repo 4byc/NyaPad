@@ -16,8 +16,7 @@ partial class MainWindow : Window
     readonly Dictionary<Page, Button> nav = [];
     readonly DispatcherTimer timer;
     readonly ProfileKeeper profile;
-    readonly Action openSetup;
-    readonly Button brand;
+    readonly Action openSetup, nextTheme;
     ProfileBar bar = null!;
     Button size = null!;
     Page current;
@@ -27,22 +26,11 @@ partial class MainWindow : Window
     public bool Exiting { get; set; }
     public event Action? HiddenToTray;
 
-    internal MainWindow(Func<EngineStatus> status, Dictionary<Page, IPage> pages, ProfileKeeper profile, Action openSetup)
+    internal MainWindow(Func<EngineStatus> status, Dictionary<Page, IPage> pages, ProfileKeeper profile, Action openSetup, Action nextTheme)
     {
-        (this.status, this.profile, this.openSetup) = (status, profile, openSetup);
+        (this.status, this.profile, this.openSetup, this.nextTheme) = (status, profile, openSetup, nextTheme);
         InitializeComponent();
-        var logo = new StackPanel { Orientation = Orientation.Horizontal };
-        logo.Children.Add(NyaView.Face(Mood.Happy, 30));
-        var name = Ui.T("NyaPad", 16, bold: true);
-        name.Margin = new Thickness(10, 0, 0, 0);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        logo.Children.Add(name);
-        brand = Motion.Press(new Button { Content = logo, Style = (Style)FindResource("NavItem"), Padding = new Thickness(8, 4, 14, 4) });
-        brand.Click += (_, _) => Open(Page.Home);
-        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand, true); // part of it is in the strip that moves the window
-        Brand.Children.Add(brand);
-
-        SourceInitialized += (_, _) => Theme.DarkTitleBar(this);
+        SourceInitialized += (_, _) => Theme.Frame(this);
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh(), Dispatcher);
         timer.Stop();
         // Nothing is drawn while nobody can see it
@@ -74,6 +62,17 @@ partial class MainWindow : Window
         AddNav(Nav, Page.Profiles, "\uE8FD", L.T("Profiles", "Profil"));
         AddNav(NavBottom, Page.Setup, "\uE90F", "Setup", openSetup);
         AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
+        Brand.Children.Clear();
+        var logo = new StackPanel { Orientation = Orientation.Horizontal };
+        logo.Children.Add(NyaView.Face(Mood.Happy, 30));
+        var name = Ui.T("NyaPad", 16, bold: true);
+        name.Margin = new Thickness(10, 0, 0, 0);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        logo.Children.Add(name);
+        var brand = Motion.Press(new Button { Content = logo, Style = (Style)FindResource("NavItem"), Padding = new Thickness(8, 4, 14, 4) });
+        brand.Click += (_, _) => Open(Page.Home);
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand, true); // part of it is in the strip that moves the window
+        Brand.Children.Add(brand);
         brand.ToolTip = L.T("Home", "Utama");
         System.Windows.Automation.AutomationProperties.SetName(brand, L.T("NyaPad, go to Home", "NyaPad, ke Utama"));
         bar = new ProfileBar(profile, () => Open(Page.Home), () => Open(Page.Profiles));
@@ -118,6 +117,33 @@ partial class MainWindow : Window
         Motion.Enter(bar.View, 0, 90, delay + 250);
     }
 
+    internal Page CurrentPage => current;
+
+    /// <summary>Changes the theme. The old look gives way through a wavy hole.</summary>
+    internal void ChangeLook(Action change)
+    {
+        var before = Motion.On && IsVisible ? Picture() : null;
+        change();
+        Theme.Frame(this);
+        if (before == null) return;
+        Reveal reveal = null!;
+        Cover.Content = reveal = new Reveal(before, System.Windows.Input.Mouse.GetPosition(Root), () =>
+        {
+            if (Cover.Content == reveal) Cover.Content = null;
+        });
+    }
+
+    System.Windows.Media.Imaging.RenderTargetBitmap Picture()
+    {
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        var drawing = new System.Windows.Media.DrawingVisual();
+        using (var dc = drawing.RenderOpen()) dc.DrawRectangle(new System.Windows.Media.VisualBrush(Root) { ViewboxUnits = System.Windows.Media.BrushMappingMode.Absolute, Viewbox = new Rect(Root.RenderSize) }, null, new Rect(Root.RenderSize));
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(Root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(Root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+        image.Render(drawing);
+        image.Freeze();
+        return image;
+    }
+
     internal IPage PageOf(Page page) => pages[page];
 
     public void Refresh()
@@ -132,6 +158,8 @@ partial class MainWindow : Window
     {
         WindowButtons.Children.Clear();
         size = Ui.Icon("", "", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        var theme = Ui.Icon("\uE790", L.T("Change theme", "Ganti tema"), nextTheme);
+        WindowButtons.Children.Add(theme);
         WindowButtons.Children.Add(Ui.Icon("\uE921", L.T("Minimize", "Kecilkan"), () => WindowState = WindowState.Minimized));
         WindowButtons.Children.Add(size);
         WindowButtons.Children.Add(Ui.Icon("\uE8BB", L.T("Close", "Tutup"), Close));
@@ -141,6 +169,7 @@ partial class MainWindow : Window
             b.Focusable = false;
             System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(b, true);
         }
+        ((TextBlock)theme.Content).FontSize = 15;
         FitFrame();
     }
 

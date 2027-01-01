@@ -9,7 +9,9 @@ namespace NyaPad.App;
 sealed class PadView : FrameworkElement
 {
     const double W = 440, H = 290;
-    static readonly Pen Line = Frozen(Theme.PadLine, 1.5), SymbolLine = Frozen(Theme.Muted, 2), LitSymbol = Frozen(Theme.OnAccent, 2);
+    static Pen Line => Theme.Pen(Theme.PadLine, 1.5);
+    static Pen SymbolLine => Theme.Pen(Theme.Muted, 2);
+    static Pen LitSymbol => Theme.Pen(Theme.OnAccent, 2);
     static readonly Geometry Body = Parse("M 96,62 C 120,52 150,58 160,62 L 280,62 C 290,58 320,52 344,62 C 388,74 404,150 412,214 C 418,262 386,282 362,258 C 344,240 334,214 316,206 L 124,206 C 106,214 96,240 78,258 C 54,282 22,262 28,214 C 36,150 52,74 96,62 Z");
     static readonly Typeface Font = new("Segoe UI Semibold");
 
@@ -130,12 +132,5 @@ sealed class PadView : FrameworkElement
         var g = Geometry.Parse(path);
         g.Freeze();
         return g;
-    }
-
-    static Pen Frozen(Brush brush, double width)
-    {
-        var p = new Pen(brush, width) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        p.Freeze();
-        return p;
     }
 }

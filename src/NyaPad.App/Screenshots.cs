@@ -38,6 +38,15 @@ static class Screenshots
     {
         Directory.CreateDirectory(folder);
         Pages(folder);
+        foreach (var theme in Theme.Names)
+        {
+            Theme.Use(theme, Application.Current.Resources);
+            var window = Make(() => Ready);
+            Picture(window, Path.Combine(folder, $"tema-{theme}.png"), 1124, 731);
+            window.Open(Page.Profiles);
+            Picture(window, Path.Combine(folder, $"tema-{theme}-profil.png"), 1124, 731);
+        }
+        Theme.Use("", Application.Current.Resources);
         foreach (var (name, status) in Samples)
         {
             var window = Make(() => status);
@@ -61,15 +70,21 @@ static class Screenshots
 
     static readonly ProfileKeeper Sample = new(new ProfileSetStore("", ""), _ => { }, _ => { });
 
+    static readonly IReadOnlyList<RunningProgram> Apps =
+    [
+        .. new[] { ("TekkenGame-Win64-Shipping", "TEKKEN 7", "mspaint.exe"), ("chrome", "Google Chrome", "notepad.exe"), ("steamwebhelper", "Steam", "cmd.exe"), ("mornye", "Mornye", "") }
+            .Select(a => new RunningProgram(a.Item1, a.Item2, Path.Combine(Environment.SystemDirectory, a.Item3), default) { Icon = Programs.Icon(Path.Combine(Environment.SystemDirectory, a.Item3)) }),
+    ];
+
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
         [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }), () => null),
         [Page.Light] = new LightPage(Sample, () => { }),
-        [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => []),
+        [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, Sample, "", "0.1.0"),
-    }, Sample, () => { });
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0"),
+    }, Sample, () => { }, () => { });
 
     static void Pages(string folder)
     {
@@ -124,6 +139,7 @@ static class Screenshots
             Sample.SetGame(Sample.Active.Id, game);
         }
         Sample.Select(Sample.Set.Items[1].Id);
+        Sample.Follow(["TekkenGame-Win64-Shipping"]);
         Sample.Change(p => p with { Output = OutputMode.PlayStation });
         Picture(window, Path.Combine(folder, "profil.png"), 1124, 731);
         Picture(window, Path.Combine(folder, "profil-kecil.png"), 704, 661);

@@ -2,8 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace NyaPad.Core;
 
-/// <summary>A named profile, and the program that switches to it. Game is a process name, so without ".exe".</summary>
-public sealed record ProfileEntry(int Id, string Name, string? Game, Profile Profile)
+/// <summary>A named profile, and the program that switches to it. Game is a process name, so without ".exe"; File is where it was last seen, only for its icon.</summary>
+public sealed record ProfileEntry(int Id, string Name, string? Game, Profile Profile, string? File = null)
 {
     public const int DefaultId = 0;
 

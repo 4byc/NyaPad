@@ -16,7 +16,7 @@ sealed class SettingsPage : IPage
     public ResetCard Reset { get; }
 
     /// <param name="restore">Stops the engine, shows every controller again, and returns what to tell the user.</param>
-    public SettingsPage(Autostart autostart, Action redoSetup, Func<string> restore, Action start, Action<string> setLanguage, ProfileKeeper profile, string logFolder, string version)
+    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version)
     {
         this.autostart = autostart;
         autostartBox = new CheckBox { Content = L.T("Start with Windows", "Jalan bersama Windows"), Style = (Style)Application.Current.FindResource("Check") };
@@ -41,16 +41,16 @@ sealed class SettingsPage : IPage
         var languageRow = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var b in languages) languageRow.Children.Add(b);
 
+        var themes = new WrapPanel { Margin = new Thickness(0, 10, 0, -8) };
+        foreach (var name in Theme.Names) themes.Children.Add(ThemeButton(name, () => setTheme(name)));
+
         Reset = new ResetCard(profile);
         View = Ui.Stack(
             Ui.Title(L.T("Settings", "Pengaturan")),
             new Columns(Ui.Stack(
+            Ui.Card(Ui.Stack(Ui.T(L.T("Theme", "Tema"), 15, bold: true), themes)),
             Ui.Card(Ui.Stack(Ui.T("Language / Bahasa", 15, bold: true), languageRow)),
-            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4))),
-            Ui.Card(Ui.Stack(
-                Ui.T("Setup", 15, bold: true),
-                Ui.T(L.T("Check the drivers, controller and buttons from the beginning.", "Cek driver, controller, dan tombol dari awal."), fg: Theme.Muted, top: 2),
-                Ui.Buttons(Ui.Button(L.T("Run setup again", "Ulangi setup"), redoSetup))))), Ui.Stack(
+            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4)))), Ui.Stack(
             Ui.Card(Ui.Stack(
                 Ui.T(L.T("Controller not showing up?", "Controller tidak terlihat?"), 15, bold: true),
                 Ui.T(L.T("This stops NyaPad and shows the controllers it was hiding.", "Ini menghentikan NyaPad dan memunculkan lagi controller yang disembunyikannya."), fg: Theme.Muted, top: 2),
@@ -62,6 +62,23 @@ sealed class SettingsPage : IPage
                 Ui.T(L.T("A record of events and errors, useful when something goes wrong.", "Catatan kejadian dan error, berguna kalau ada masalah."), fg: Theme.Muted, top: 2),
                 Ui.Buttons(Ui.Button(L.T("Open log folder", "Buka folder log"), () => Shell.Open(logFolder))))))),
             Ui.T($"NyaPad {version}", 12.5, Theme.Muted));
+    }
+
+    // A small window in the colors of the theme
+    static Button ThemeButton(string name, Action choose)
+    {
+        var c = Theme.Sample(name);
+        var parts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (width, color) in new[] { (30.0, c.Card), (14.0, c.Accent), (14.0, c.Accent2) })
+            parts.Children.Add(new Border { Width = width, Height = 14, CornerRadius = new CornerRadius(7), Background = color, BorderBrush = c.Border, BorderThickness = new Thickness(color == c.Card ? 1 : 0), Margin = new Thickness(3, 0, 3, 0) });
+        var label = Ui.T(name, 12.5, bold: name == Theme.Name, top: 6);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        var b = Ui.Button("", choose);
+        b.Content = Ui.Stack(new Border { Width = 94, Height = 32, CornerRadius = new CornerRadius(10), Background = c.Back, BorderBrush = c.Border, BorderThickness = new Thickness(1), Child = parts }, label);
+        (b.Padding, b.Margin) = (new Thickness(6, 6, 6, 5), new Thickness(0, 0, 8, 8));
+        if (name == Theme.Name) b.BorderBrush = Theme.Accent;
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        return b;
     }
 
     public void Show(EngineStatus s)

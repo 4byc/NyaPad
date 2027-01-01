@@ -24,12 +24,12 @@ partial class App : Application
     MainWindow? window;
     ProfileKeeper? profile;
     AppSettings settings = new();
-    Action openSetup = () => { }; // of the current pages; they are built again when the language changes
+    Action openSetup = () => { }; // of the current pages; they are built again when the language or theme changes
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Theme.Apply(Resources);
+        Theme.Use("", Resources);
         if (e.Args is ["--screenshot", var folder])
         {
             Screenshots.Save(folder);
@@ -46,6 +46,7 @@ partial class App : Application
 
         settings = AppSettings.Load(SettingsFile);
         L.Use(settings.Language);
+        Theme.Use(settings.Theme, Resources);
         try
         {
             Start(e.Args);
@@ -80,21 +81,24 @@ partial class App : Application
         if (store.Problem != null) log.Write(store.Problem);
         new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
-        window = new MainWindow(() => engine.Status, Pages(), profile, () => openSetup());
+        ControlPage? controls = null; // the last one made, to open the new one at the same part
+        window = new MainWindow(() => engine.Status, Pages(), profile, () => openSetup(), NextTheme);
 
         Dictionary<Page, IPage> Pages()
         {
             var setup = new SetupPage(engine.Start, FinishSetup);
             var control = new ControlPage(profile, engine.TestRumble, GoHome);
+            if (controls != null) control.Open(controls.Section);
+            controls = control;
             openSetup = OpenSetup;
             return new()
             {
                 [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => window!.Open(Page.Light), OpenControl), () => store.Problem),
                 [Page.Light] = new LightPage(profile, GoHome),
-                [Page.Profiles] = new ProfilesPage(profile, GoHome, OpenPrograms),
+                [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, SetLanguage, profile, Data, version),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version),
             };
 
             void GoHome() => window!.Open(Page.Home);
@@ -121,6 +125,20 @@ partial class App : Application
             tray!.SetMenu();
             settings.Save(SettingsFile);
         }
+
+        void SetTheme(string name)
+        {
+            if (name == Theme.Name) return;
+            window!.ChangeLook(() =>
+            {
+                Theme.Use(name, Resources);
+                window.SetPages(Pages(), window.CurrentPage);
+            });
+            settings = settings with { Theme = Theme.Name };
+            settings.Save(SettingsFile);
+        }
+
+        void NextTheme() => SetTheme(Theme.Names[(Theme.Names.ToList().IndexOf(Theme.Name) + 1) % Theme.Names.Count]);
 
         window.HiddenToTray += ShowTrayHint;
         tray = new TrayIcon(ShowWindow, Exit, profile);
@@ -181,21 +199,6 @@ partial class App : Application
     {
         foreach (var p in Process.GetProcesses())
             using (p) yield return p.ProcessName;
-    }
-
-    static IEnumerable<RunningProgram> OpenPrograms()
-    {
-        var found = new List<RunningProgram>();
-        foreach (var p in Process.GetProcesses())
-            using (p)
-            {
-                try
-                {
-                    if (p.Id != Environment.ProcessId && p.MainWindowTitle is { Length: > 0 } title) found.Add(new RunningProgram(p.ProcessName, title));
-                }
-                catch (InvalidOperationException) { } // closed in the meantime
-            }
-        return found.DistinctBy(p => p.Name).OrderBy(p => p.Name);
     }
 
     void ShowWindow() => SingleInstance.BringToFront(window!);

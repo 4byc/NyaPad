@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace NyaPad.Core;
 
-public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en")
+public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight")
 {
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

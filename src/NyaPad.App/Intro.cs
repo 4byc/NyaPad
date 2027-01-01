@@ -122,3 +122,38 @@ sealed class Intro : Grid
     // Ends a little too large and comes back
     static double Pop(double x) => x <= 0 ? 0 : 1 + 2.7 * Math.Pow(x - 1, 3) + 1.7 * Math.Pow(x - 1, 2);
 }
+
+/// <summary>Opens a wavy hole in a picture of how the window looked, from where the mouse is.</summary>
+sealed class Reveal : FrameworkElement
+{
+    const double Length = 0.75;
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly ImageSource before;
+    readonly Point from;
+    readonly Action done;
+
+    public Reveal(ImageSource before, Point from, Action done)
+    {
+        (this.before, this.from, this.done) = (before, from, done);
+        (IsHitTestVisible, ClipToBounds) = (false, true);
+        CompositionTarget.Rendering += Frame;
+    }
+
+    void Frame(object? sender, EventArgs e)
+    {
+        InvalidateVisual();
+        if (clock.Elapsed.TotalSeconds < Length) return;
+        CompositionTarget.Rendering -= Frame;
+        done();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var t = Math.Min(clock.Elapsed.TotalSeconds / Length, 1);
+        var all = new Rect(0, 0, ActualWidth, ActualHeight);
+        var size = t * t * (3 - 2 * t) * Math.Sqrt(ActualWidth * ActualWidth + ActualHeight * ActualHeight) * 1.15;
+        dc.PushClip(new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(all), Blob.Shape(from, size + 1, t * 1.5) } });
+        dc.DrawImage(before, all);
+        dc.Pop();
+    }
+}

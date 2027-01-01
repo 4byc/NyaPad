@@ -76,4 +76,18 @@ public sealed class AppFilesTests : IDisposable
         Directory.CreateDirectory(Log); // a folder is in the way
         new AppLog(Log).Write("x");
     }
+
+    [Fact]
+    public void Old_settings_get_the_standard_theme()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, """{ "SetupDone": true, "Language": "id" }""");
+            Assert.Equal("Midnight", AppSettings.Load(file).Theme);
+            (AppSettings.Load(file) with { Theme = "Ocean" }).Save(file);
+            Assert.Equal("Ocean", AppSettings.Load(file).Theme);
+        }
+        finally { File.Delete(file); }
+    }
 }

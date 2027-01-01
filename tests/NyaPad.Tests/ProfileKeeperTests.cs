@@ -152,17 +152,6 @@ public sealed class ProfileKeeperTests : IDisposable
     }
 
     [Fact]
-    public void First_game_keeps_its_profile_while_a_second_one_runs()
-    {
-        LoadGames();
-        keeper.Follow(["sekiro"]);
-        keeper.Follow(["sekiro", "TekkenGame"]);
-        Assert.Equal(2, keeper.Active.Id);
-        keeper.Follow(["TekkenGame"]);
-        Assert.Equal(1, keeper.Active.Id);
-    }
-
-    [Fact]
     public void Choice_by_hand_during_a_game_stays()
     {
         LoadGames();
@@ -358,5 +347,87 @@ public sealed class ProfileKeeperTests : IDisposable
         keeper.Follow(["TekkenGame"]);
         Assert.False(keeper.Following);
         Assert.Equal(0, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Newest_app_takes_over_and_gives_back()
+    {
+        LoadGames();
+        keeper.Follow(["sekiro"]); // stays open all the time
+        Assert.Equal(2, keeper.Active.Id);
+        keeper.Follow(["sekiro", "TekkenGame"]);
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow(["sekiro", "TekkenGame"]);
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow(["sekiro"]);
+        Assert.Equal(2, keeper.Active.Id);
+        keeper.Follow([]);
+        Assert.Equal(0, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Reopening_a_game_works_while_another_app_stays_open()
+    {
+        PlayStationForTekken();
+        keeper.Follow(["sekiro"], At(0));
+        keeper.Follow(["sekiro", "TekkenGame"], At(2));
+        keeper.Follow(["sekiro"], At(10));
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow(["sekiro"], At(70));
+        Assert.Equal(2, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void A_choice_by_hand_stays_while_an_app_is_open()
+    {
+        LoadGames();
+        keeper.Follow(["sekiro"]);
+        keeper.Select(1);
+        keeper.Follow(["sekiro"]);
+        Assert.Equal(1, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Picking_an_open_app_makes_its_profile_from_the_default()
+    {
+        PlayStationForTekken();
+        keeper.Select(1);
+        keeper.Pick("eldenring", "ELDEN RING", @"D:\Games\eldenring.exe");
+        Assert.Equal(("ELDEN RING", "eldenring", @"D:\Games\eldenring.exe", OutputMode.Xbox), (keeper.Active.Title, keeper.Active.Game, keeper.Active.File, keeper.Current.Output));
+        keeper.Follow(["eldenring"]);
+        Assert.Equal("eldenring", keeper.Active.Game);
+        keeper.Flush();
+        Assert.Equal(@"D:\Games\eldenring.exe", Store.Load().Items[^1].File);
+    }
+
+    [Fact]
+    public void Picking_an_app_that_has_a_profile_uses_it()
+    {
+        LoadGames();
+        keeper.Pick("SEKIRO", "Something else", @"D:\sekiro.exe");
+        Assert.Equal(2, keeper.Active.Id);
+        Assert.Equal(3, keeper.Set.Items.Count);
+        Assert.Equal(("sekiro", @"D:\sekiro.exe"), (keeper.Active.Game, keeper.Active.File));
+        Assert.NotEqual("Something else", keeper.Active.Name);
+    }
+
+    [Fact]
+    public void Another_game_forgets_the_old_file()
+    {
+        LoadGames();
+        keeper.SetGame(1, "TekkenGame", @"D:\t.exe");
+        Assert.NotNull(keeper.Set.Find(1)!.File);
+        keeper.SetGame(1, "other");
+        Assert.Null(keeper.Set.Find(1)!.File);
+    }
+
+    [Fact]
+    public void Live_shows_which_apps_are_open()
+    {
+        LoadGames();
+        keeper.Follow(["sekiro"]);
+        Assert.Equal((false, true), (keeper.IsLive(1), keeper.IsLive(2)));
+        keeper.Follow([]);
+        Assert.False(keeper.IsLive(2));
     }
 }

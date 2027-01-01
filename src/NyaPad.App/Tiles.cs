@@ -102,8 +102,9 @@ sealed class Picture<T>(double width, double height, T first, Action<DrawingCont
 
 static class Pictures
 {
-    public static readonly Pen SymbolPen = Frozen(Theme.Text, 2.5);
-    static readonly Pen Line = Frozen(Theme.PadLine, 1.5), Lit = Frozen(Theme.OnAccent, 2.5);
+    public static Pen SymbolPen => Theme.Pen(Theme.Text, 2.5);
+    static Pen Line => Theme.Pen(Theme.PadLine, 1.5);
+    static Pen Lit => Theme.Pen(Theme.OnAccent, 2.5);
     static readonly Geometry Arrow = Geometry.Parse("M 42,6 L 68,6 L 68,36 L 55,50 L 42,36 Z");
     static readonly Typeface Font = new("Segoe UI Semibold");
 
@@ -199,13 +200,6 @@ static class Pictures
         }
         if (s.Finger.Down) dc.DrawEllipse(Theme.Accent, null, new Point(2 + s.Finger.X * 228, 2 + s.Finger.Y * 112), 8, 8);
     });
-
-    static Pen Frozen(Brush brush, double width)
-    {
-        var p = new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        p.Freeze();
-        return p;
-    }
 }
 
 /// <summary>The controller drawing floating over a slowly turning shape.</summary>
