@@ -317,12 +317,12 @@
         <!-- A round color; the ring shows the chosen one -->
         <Style x:Key="Swatch" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Margin" Value="0,0,1,0"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Grid Width="36" Height="36" Background="Transparent">
+                        <Grid Width="35" Height="36" Background="Transparent">
                             <Ellipse x:Name="Ring" StrokeThickness="2" Stroke="Transparent"/>
                             <Ellipse Margin="5" Fill="{TemplateBinding Background}"/>
                         </Grid>

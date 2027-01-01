@@ -11,7 +11,7 @@ sealed class TouchCard
     public static string Name(TouchLayout layout) => Layouts.First(l => l.Layout == layout).Name;
 
     static (string Name, TouchLayout Layout)[] Layouts =>
-        [(L.T("Whole pad", "Utuh"), TouchLayout.Whole), (L.T("Left and right", "Kiri dan kanan"), TouchLayout.LeftRight), (L.T("Four corners", "Empat sudut"), TouchLayout.Corners)];
+        [(L.T("Whole", "Utuh"), TouchLayout.Whole), (L.T("Left/right", "Kiri/kanan"), TouchLayout.LeftRight), (L.T("Corners", "Sudut"), TouchLayout.Corners)];
     static (string Name, GyroMode Mode)[] Gyros =>
         [(L.T("Off", "Mati"), GyroMode.Off), (L.T("While holding L2", "Saat L2 ditahan"), GyroMode.WhileL2), (L.T("Always", "Selalu"), GyroMode.Always)];
 
@@ -19,7 +19,7 @@ sealed class TouchCard
     readonly (TouchZone Zone, Border Frame, TextBlock Label, ComboBox Action)[] zones;
     readonly Grid pad = new() { MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 6) };
     readonly TextBlock hint = Ui.T("", 12.5, Theme.Muted, top: 2);
-    readonly CheckBox slide;
+    readonly CheckBox slide, tap;
     readonly Slider touchSpeed = Ui.Bar(L.T("Touchpad speed", "Kecepatan touchpad"), 100, 5), gyroSpeed = Ui.Bar(L.T("Motion speed", "Kecepatan gerak"), 100, 5);
     readonly TextBlock touchText = Ui.T("", fg: Theme.Muted), gyroText = Ui.T("", fg: Theme.Muted);
     readonly DockPanel touchRow, gyroRow;
@@ -51,7 +51,9 @@ sealed class TouchCard
         }
 
         slide = Ui.Check(L.T("Use as a laptop touchpad", "Pakai seperti touchpad laptop"), on => Touch(t => t with { Mouse = on }));
+        tap = Ui.Check(L.T("Tap to click", "Tap untuk klik"), on => Touch(t => t with { Tap = on }));
         slide.Margin = new Thickness(0, 10, 0, 4);
+        tap.Margin = new Thickness(0, 4, 0, 4);
         (touchSpeed.Minimum, gyroSpeed.Minimum) = (1, 1);
         touchSpeed.ValueChanged += (_, _) => Touch(t => t with { Speed = (int)Math.Round(touchSpeed.Value) });
         gyroSpeed.ValueChanged += (_, _) => set(p => p with { Gyro = p.Gyro with { Speed = (int)Math.Round(gyroSpeed.Value) } });
@@ -64,6 +66,7 @@ sealed class TouchCard
             pad,
             hint,
             slide,
+            tap,
             touchRow)), Ui.Card(Ui.Stack(
             Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true),
             Ui.Row(L.T("Aim mouse", "Arahkan mouse"), Ui.Wrap(gyros)),
@@ -91,10 +94,11 @@ sealed class TouchCard
             z.Label.Text = ZoneName(z.Zone, t.Layout);
             z.Action.SelectedIndex = (int)t[z.Zone];
         }
-        hint.Text = t.Layout != TouchLayout.Whole ? L.T("Press the touchpad down in an area. A light touch doesn't click.", "Tekan touchpad sampai klik di salah satu area. Sentuhan ringan tidak dihitung klik.")
-            : t.Mouse ? L.T("One finger moves the mouse, two fingers scroll. Click: left. Click with two fingers: right.", "Satu jari menggerakkan mouse, dua jari scroll. Klik: kiri. Klik dua jari: kanan.")
+        hint.Text = t.Layout != TouchLayout.Whole ? L.T("Click or tap an area.", "Klik atau tap salah satu area.")
+            : t.Mouse ? L.T("One finger moves the mouse, two fingers scroll. Click with one finger: left. With two: right.", "Satu jari menggerakkan mouse, dua jari scroll. Klik satu jari: kiri. Dua jari: kanan.")
             : L.T("A click is one button, set under Buttons.", "Klik menjadi satu tombol, diatur di bagian Tombol.");
-        slide.IsChecked = t.Mouse;
+        (slide.IsChecked, tap.IsChecked) = (t.Mouse, t.Tap);
+        tap.Show(t.Mouse || t.Layout != TouchLayout.Whole);
         touchRow.Show(t.Mouse);
         gyroRow.Show(p.Gyro.Mode != GyroMode.Off);
         (touchSpeed.Value, touchText.Text) = (t.Speed, $"{t.Speed}%");

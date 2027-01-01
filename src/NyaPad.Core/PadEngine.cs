@@ -132,7 +132,7 @@ public sealed class PadEngine(
         {
             if (session.Mode == OutputMode.Native) return; // games read the controller themselves
             var p = profile;
-            var touch = click.Update(state, p.Touchpad);
+            var touch = click.Update(state, p.Touchpad, clock.Elapsed);
             session.OnState(id, ProfileMapper.Map(state, p, touch));
             mouse.Touch(state.Touch, p.Touchpad, state.Second.Down);
             mouse.Hold(touch switch
@@ -302,6 +302,7 @@ public sealed class PadEngine(
                 testEnds = null;
                 RumbleAsAsked();
             }
+            if (click.TapEnds <= clock.Elapsed && session.ActiveId is { } tapped) Send(tapped, status.Input);
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 

@@ -297,6 +297,17 @@ public sealed class PadEngineTests : IDisposable
         Wait(s => s.Pad?.Id == 2 && s.MaxDelayMs == 0);
     }
 
+    [Fact]
+    public void Tap_clicks_and_lets_go_without_new_input()
+    {
+        engine.Profile = new Profile { Touchpad = new() { Mouse = true } };
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Touch = new(true, 0.5f, 0.5f, 1) }));
+        source.Do(s => s.Send(1, default));
+        Assert.True(SpinWait.SpinUntil(() => mouse.Clicks.Length == 2, 3000));
+        Assert.Equal(["Left down", "Left up"], mouse.Clicks);
+    }
+
     static readonly Profile RightClick = new() { Touchpad = new() { Layout = TouchLayout.LeftRight } };
 
     void ClickRight()

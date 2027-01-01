@@ -112,7 +112,7 @@ sealed class SetupPage : IPage
         pad = new PadView { Margin = new Thickness(0, 12, 0, 0), MaxHeight = 250, HorizontalAlignment = HorizontalAlignment.Center };
         missing = Ui.T("", 15, Theme.Accent2, bold: true, top: 10);
         return Step(4, L.T("Try the buttons", "Coba tombolnya"),
-            [Ui.T(L.T("Press ✕ ○ □ △ and move both sticks.", "Tekan ✕ ○ □ △ dan gerakkan kedua stik."), top: 6), missing, pad, Ui.Buttons(Ui.Button(L.T("Skip", "Lewati"), () => passed = true))]);
+            [Ui.T(L.T("Press ✕ ○ ◻ △ and move both sticks.", "Tekan ✕ ○ ◻ △ dan gerakkan kedua stik."), top: 6), missing, pad, Ui.Buttons(Ui.Button(L.T("Skip", "Lewati"), () => passed = true))]);
     }
 
     UIElement DoneStep() => Ui.Card(Ui.Stack(

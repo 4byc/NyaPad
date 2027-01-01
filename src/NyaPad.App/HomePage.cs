@@ -114,7 +114,7 @@ sealed class HomePage : IPage
         var notices = new List<string>();
         if (warning() is { } text) notices.Add(text);
         if (s.Problem is { } problem) notices.Add(problem);
-        notices.AddRange(s.Rivals.Select(Conflict));
+        if (s.Rivals.ToArray() is { Length: > 0 } rivals) notices.Add(Conflict(rivals));
         notice.Text = string.Join("\n\n", notices);
         noticeCard.Show(notices.Count > 0);
 
@@ -165,6 +165,9 @@ sealed class HomePage : IPage
         trail = finger.Down ? [.. trail.TakeLast(9), new Point(finger.X, finger.Y)] : trail[1..];
     }
 
-    public static string Conflict(string program) =>
-        L.T($"{program} is running and may hold the controller too, so presses can count twice. Close {program} while you use NyaPad.", $"{program} sedang jalan dan bisa ikut memegang controller, jadi tombol bisa terbaca dobel. Tutup {program} kalau kamu memakai NyaPad.");
+    public static string Conflict(params string[] programs)
+    {
+        var (en, id) = (string.Join(" and ", programs), string.Join(" dan ", programs));
+        return L.T($"{en} may hold the controller too, so presses can count twice. Close {en} while you use NyaPad.", $"{id} bisa ikut memegang controller, jadi tombol bisa terbaca dobel. Tutup {id} selama memakai NyaPad.");
+    }
 }

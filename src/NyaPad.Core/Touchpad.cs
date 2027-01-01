@@ -21,6 +21,9 @@ public sealed record TouchpadSettings
     public TouchAction BottomLeft { get; init; } = TouchAction.Share;
     public TouchAction BottomRight { get; init; } = TouchAction.Options;
 
+    /// <summary>A short, still touch counts as a click too.</summary>
+    public bool Tap { get; init; } = true;
+
     /// <summary>Sliding a finger moves the mouse, two fingers scroll.</summary>
     public bool Mouse { get; init; }
     public int Speed { get; init; } = 50; // 1 to 100
@@ -37,19 +40,50 @@ public sealed record TouchpadSettings
 /// <summary>Decides what a click on the touchpad does. The place where the click starts counts until it ends.</summary>
 public sealed class TouchClick
 {
+    static readonly TimeSpan LongestTap = TimeSpan.FromMilliseconds(200), TapLength = TimeSpan.FromMilliseconds(50);
+    const float StillX = 0.03f, StillY = 0.06f; // the touchpad is twice as wide as high
+
     TouchPoint last = new(false, 0, 0);
     TouchPoint? start;
     bool two; // the click started with two fingers
 
+    TouchPoint landed; // where the newest finger came down
+    TimeSpan landedAt;
+    bool touching, still, twoTouched, tapTwo;
+
+    /// <summary>When a tap lets go again; <see cref="Update"/> must be called then.</summary>
+    public TimeSpan? TapEnds { get; private set; }
+
     /// <summary>What the touchpad does now, or null if it is a normal button.</summary>
-    public TouchAction? Update(in PadState s, TouchpadSettings t)
+    public TouchAction? Update(in PadState s, TouchpadSettings t, TimeSpan now = default)
     {
+        var pressed = (s.Buttons & PadButtons.Touchpad) != 0;
+        Tap(s, pressed, t, now);
         if (s.Touch.Down) last = s.Touch;
-        if ((s.Buttons & PadButtons.Touchpad) == 0) start = null;
+        if (!pressed) start = null;
         else if (start == null) (start, two) = (last, s.Touch.Down && s.Second.Down);
 
-        if (t.Layout == TouchLayout.Whole) return !t.Mouse ? null : start == null ? TouchAction.Off : two ? TouchAction.MouseRight : TouchAction.MouseLeft;
-        return start is { } at ? t[Zone(at, t.Layout)] : TouchAction.Off;
+        if (t.Layout == TouchLayout.Whole && !t.Mouse) return null;
+        var at = start ?? (TapEnds != null ? last : null);
+        if (at == null) return TouchAction.Off;
+        if (t.Layout != TouchLayout.Whole) return t[Zone(at.Value, t.Layout)];
+        return (start != null ? two : tapTwo) ? TouchAction.MouseRight : TouchAction.MouseLeft;
+    }
+
+    void Tap(in PadState s, bool pressed, TouchpadSettings t, TimeSpan now)
+    {
+        if (TapEnds <= now) TapEnds = null;
+        var finger = s.Touch;
+        if (finger.Down)
+        {
+            if (!touching) (landedAt, still, twoTouched) = (now, true, false);
+            if (!touching || finger.Contact != landed.Contact) landed = finger;
+            still &= !pressed && Math.Abs(finger.X - landed.X) < StillX && Math.Abs(finger.Y - landed.Y) < StillY;
+            twoTouched |= s.Second.Down;
+        }
+        else if (touching && still && !pressed && now - landedAt <= LongestTap && t.Tap && (t.Mouse || t.Layout != TouchLayout.Whole))
+            (TapEnds, tapTwo) = (now + TapLength, twoTouched);
+        touching = finger.Down;
     }
 
     public static TouchZone Zone(TouchPoint at, TouchLayout layout) => (at.X >= 0.5f, layout == TouchLayout.Corners && at.Y >= 0.5f) switch

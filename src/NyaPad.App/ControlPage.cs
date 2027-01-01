@@ -55,7 +55,7 @@ sealed class ControlPage : IPage
         var buttons = Ui.Card(Ui.Stack(
                 Ui.T(L.T("Buttons", "Tombol"), 15, bold: true),
                 Ui.T(L.T("Press a button on the controller to find it here.", "Tekan tombol di controller untuk mencarinya di sini."), fg: Theme.Muted, top: 2),
-                Spaced(Ui.Wrap(rows.Select(r => r.Frame))),
+                Spaced(Ui.Wrap(Groups.Select(g => Ui.Stack([.. g.Select(i => rows.First(r => r.From == i).Frame)])))),
                 noConfirm,
                 Ui.Buttons(reset)));
         var shake = Ui.Card(Ui.Stack(
@@ -114,11 +114,18 @@ sealed class ControlPage : IPage
         Fill(profile.Current);
     }
 
+    static readonly PadInput[][] Groups =
+    [
+        [PadInput.Cross, PadInput.Circle, PadInput.Square, PadInput.Triangle, PadInput.Share, PadInput.Options],
+        [PadInput.L1, PadInput.L2, PadInput.L3, PadInput.R1, PadInput.R2, PadInput.R3],
+        [PadInput.Up, PadInput.Down, PadInput.Left, PadInput.Right, PadInput.PS, PadInput.Touchpad],
+    ];
+
     Row MakeRow(PadInput from)
     {
         var target = Ui.Pick(Name(from), [.. ButtonMap.Inputs.Select(Name), L.T("Off", "Mati")],
             i => Set(p => p with { Buttons = p.Buttons.With(from, i < ButtonMap.Inputs.Length ? (PadInput)i : null) }));
-        target.Width = 148;
+        target.Width = 134;
 
         var label = Ui.T(Name(from));
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -126,7 +133,7 @@ sealed class ControlPage : IPage
         DockPanel.SetDock(target, Dock.Right);
         line.Children.Add(target);
         line.Children.Add(label);
-        return new Row(from, new Border { Width = 288, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 8, 2), CornerRadius = new CornerRadius(8), Child = line }, label, target);
+        return new Row(from, new Border { Width = 264, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 2), CornerRadius = new CornerRadius(8), Child = line }, label, target);
     }
 
     static FrameworkElement Spaced(FrameworkElement e)
@@ -146,7 +153,7 @@ sealed class ControlPage : IPage
     {
         PadInput.Cross => "✕",
         PadInput.Circle => "○",
-        PadInput.Square => "□",
+        PadInput.Square => "◻",
         PadInput.Triangle => "△",
         PadInput.L3 => L.T("L3 (stick click)", "L3 (klik stik)"),
         PadInput.R3 => L.T("R3 (stick click)", "R3 (klik stik)"),

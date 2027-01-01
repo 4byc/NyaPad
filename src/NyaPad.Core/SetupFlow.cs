@@ -23,7 +23,7 @@ public sealed class ButtonTest
     [
         ("✕", s => s.Buttons.HasFlag(PadButtons.Cross)),
         ("○", s => s.Buttons.HasFlag(PadButtons.Circle)),
-        ("□", s => s.Buttons.HasFlag(PadButtons.Square)),
+        ("◻", s => s.Buttons.HasFlag(PadButtons.Square)),
         ("△", s => s.Buttons.HasFlag(PadButtons.Triangle)),
         (L.T("Left stick", "Stik kiri"), s => Far(s.LeftX) || Far(s.LeftY)),
         (L.T("Right stick", "Stik kanan"), s => Far(s.RightX) || Far(s.RightY)),

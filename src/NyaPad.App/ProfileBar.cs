@@ -63,7 +63,7 @@ sealed class ProfileBar
         var p = profile.Active;
         icon.Show(Programs.Icon(p.File), now.Live);
         name.Text = p.Title;
-        about.Text = OutputCard.Name(p.Profile.Output) + " · " + ProfilesPage.Game(p);
+        about.Text = OutputCard.Name(p.Profile.Output) + " · " + (now.Live ? L.T("Open now", "Sedang terbuka") : ProfilesPage.Game(p));
         previous.IsEnabled = next.IsEnabled = profile.Set.Items.Count > 1;
     }
 }
