@@ -8,7 +8,7 @@ DS4 v2 lewat Bluetooth, Windows 11, 2027-01-01. NyaPad dipasang dengan `tools/Pa
 | NyaPad dibuka dua kali | Lulus, jendela yang sudah ada muncul |
 | Restart PC saat NyaPad jalan | Lulus, mesin berhenti rapi dan tidak ada controller yang tertinggal |
 | Jalan bersama Windows | Lulus, terbuka sekitar 30 detik setelah PC menyala |
-| Sleep sebentar lalu bangun | NyaPad tetap jalan dan DS4 tetap disembunyikan. Input setelah bangun belum dipastikan |
+| Sleep sekitar 14 detik lalu bangun | Lulus. DS4 ikut mati, lalu tombolnya terbaca lagi tanpa membuka ulang NyaPad. Log tidak mencatat putus-sambung. Sleep lama belum dicoba |
 | Waktu proses | Rata-rata 0,14 ms dari 287 input |
 
 Tes main 30 menit dihapus atas permintaan pemilik.
