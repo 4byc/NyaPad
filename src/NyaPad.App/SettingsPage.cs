@@ -8,7 +8,7 @@ sealed class SettingsPage : IPage
 {
     readonly CheckBox autostartBox;
     readonly Autostart autostart;
-    readonly Button restoreButton, startButton;
+    readonly Button startButton;
     readonly TextBlock restoreResult = Ui.T("", fg: Theme.Accent2, top: 8);
     string? result;
 
@@ -21,7 +21,7 @@ sealed class SettingsPage : IPage
         autostartBox = new CheckBox { Content = "Jalan bersama Windows", Style = (Style)Application.Current.FindResource("Check") };
         autostartBox.Click += (_, _) => autostart.Set(autostartBox.IsChecked == true);
 
-        restoreButton = Ui.Button("Pulihkan controller", () => result = restore());
+        var restoreButton = Ui.Button("Pulihkan controller", () => result = restore());
         startButton = Ui.Button("Mulai lagi", () =>
         {
             result = null;
@@ -53,7 +53,6 @@ sealed class SettingsPage : IPage
         restoreResult.Text = result ?? "";
         restoreResult.Show(result != null);
         var stopped = s.State is EngineState.Stopped or EngineState.Failed;
-        restoreButton.Show(!stopped);
         startButton.Show(stopped);
     }
 }

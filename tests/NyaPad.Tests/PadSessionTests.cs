@@ -144,7 +144,7 @@ public class PadSessionTests
         session.OnConnected(A);
         session.OnConnected(B);
         hider.FailUnhide = "A";
-        Assert.Throws<AggregateException>(session.Dispose);
+        Assert.ThrowsAny<AggregateException>(session.Dispose);
         Assert.Contains("unhide:B", log);
     }
 
@@ -153,7 +153,7 @@ public class PadSessionTests
     {
         session.OnConnected(A);
         pads[0].FailDispose = true;
-        Assert.Throws<AggregateException>(session.Dispose);
+        Assert.ThrowsAny<AggregateException>(session.Dispose);
         Assert.Contains("unhide:A", log);
     }
 

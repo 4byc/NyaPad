@@ -41,4 +41,12 @@ public class NyaMoodTests
     [Fact]
     public void Missing_driver_is_named() =>
         Assert.Contains("HidHide", NyaMood.Say(new EngineStatus(EngineState.DriverMissing, MissingDriver: Driver.HidHide)));
+
+    [Fact]
+    public void Nya_does_not_claim_a_hidden_controller_is_back()
+    {
+        var failed = new EngineStatus(EngineState.Failed, Error: "x");
+        Assert.Contains("kukembalikan", NyaMood.Say(failed));
+        Assert.DoesNotContain("kukembalikan", NyaMood.Say(failed with { RestoreFailed = true }));
+    }
 }

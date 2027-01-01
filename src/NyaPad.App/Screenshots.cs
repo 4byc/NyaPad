@@ -19,7 +19,8 @@ static class Screenshots
         ["terputus"] = new(EngineState.Running, WaitingForReturn: true),
         ["bentrok"] = Ready with { Conflicts = ["DS4Windows", "reWASD"], Battery = 10 },
         ["driver"] = new(EngineState.DriverMissing, MissingDriver: Driver.HidHide),
-        ["gagal"] = new(EngineState.Failed, Error: "Perangkat tidak merespons."),
+        ["gagal"] = new(EngineState.Failed, Error: "x"),
+        ["tersembunyi"] = new(EngineState.Failed, Error: "x", RestoreFailed: true),
         ["mulai"] = new(EngineState.Starting),
     };
 

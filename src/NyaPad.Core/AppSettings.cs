@@ -12,10 +12,17 @@ public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = fa
         if (!File.Exists(file)) return new AppSettings();
         try
         {
-            if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) is { } settings) return settings;
+            try
+            {
+                if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) is { } settings) return settings;
+            }
+            catch (JsonException) { }
+            File.Move(file, file + ".bad", overwrite: true);
         }
-        catch (JsonException) { }
-        File.Move(file, file + ".bad", overwrite: true);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Another program has the file open. NyaPad must still start.
+        }
         return new AppSettings();
     }
 

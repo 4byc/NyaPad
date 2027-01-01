@@ -13,7 +13,8 @@ public sealed class PadEngineTests : IDisposable
     readonly List<string> processes = [];
     bool driverMissing;
     string? damagedLedger;
-    bool failHide;
+    bool failHide, failUnhide;
+    readonly ConcurrentQueue<string> messages = new();
     int builds;
 
     public PadEngineTests()
@@ -23,8 +24,8 @@ public sealed class PadEngineTests : IDisposable
         {
             builds++;
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
-            return new EngineParts(() => new FakePad(), new FakeHider(log, () => failHide), () => source, 0, damagedLedger, new Resources(log));
-        }, () => { lock (processes) return [.. processes]; }, null,
+            return new EngineParts(() => new FakePad(), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log));
+        }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
         new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30)));
     }
 
@@ -175,6 +176,40 @@ public sealed class PadEngineTests : IDisposable
         Assert.Contains(damagedLedger, engine.Status.Problem);
     }
 
+    [Fact]
+    public void Failed_restore_is_reported_until_it_was_done_by_hand()
+    {
+        StartWithPad();
+        failUnhide = true;
+        engine.Stop();
+        Assert.Equal(EngineState.Failed, engine.Status.State);
+        Assert.True(engine.Status.RestoreFailed);
+
+        engine.MarkRestored();
+        Assert.Equal(EngineState.Stopped, engine.Status.State);
+        Assert.False(engine.Status.RestoreFailed);
+    }
+
+    [Fact]
+    public void First_error_is_logged_even_if_the_restore_fails_too()
+    {
+        StartWithPad();
+        failUnhide = true;
+        source.Do(_ => throw new InvalidOperationException("boom"));
+        Wait(s => s.State == EngineState.Failed);
+        Assert.True(engine.Status.RestoreFailed);
+        Assert.Contains(messages, m => m.Contains("boom"));
+    }
+
+    [Fact]
+    public void Other_errors_are_not_called_a_failed_restore()
+    {
+        StartWithPad();
+        source.Do(_ => throw new InvalidOperationException("boom"));
+        Wait(s => s.State == EngineState.Failed);
+        Assert.False(engine.Status.RestoreFailed);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -201,14 +236,18 @@ public sealed class PadEngineTests : IDisposable
         public void Dispose() { }
     }
 
-    sealed class FakeHider(ConcurrentQueue<string> log, Func<bool> fail) : IDeviceHider
+    sealed class FakeHider(ConcurrentQueue<string> log, Func<bool> fail, Func<bool> failUnhide) : IDeviceHider
     {
         public void Hide(string id)
         {
             if (fail()) throw new HideFailedException("sibuk", new InvalidOperationException());
             log.Enqueue("hide:" + id);
         }
-        public void Unhide(string id) => log.Enqueue("unhide:" + id);
+        public void Unhide(string id)
+        {
+            if (failUnhide()) throw new InvalidOperationException("sibuk");
+            log.Enqueue("unhide:" + id);
+        }
     }
 
     sealed class Resources(ConcurrentQueue<string> log) : IDisposable

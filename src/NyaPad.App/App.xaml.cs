@@ -17,6 +17,7 @@ partial class App : Application
     static string Exe => Environment.ProcessPath!;
 
     readonly AppLog log = new(Path.Combine(Data, "nyapad.log"));
+    readonly EngineAlert alert = new();
     SingleInstance? single;
     PadEngine? engine;
     TrayIcon? tray;
@@ -41,6 +42,22 @@ partial class App : Application
             return;
         }
 
+        try
+        {
+            Start(e.Args);
+        }
+        catch (Exception x)
+        {
+            // Without this, a NyaPad without window or icon would stay and block every later one
+            log.Write($"Gagal dibuka: {x}");
+            MessageBox.Show("NyaPad gagal dibuka. Coba buka lagi. Kalau masih gagal, lihat nyapad.log di folder %APPDATA%\\NyaPad.", "NyaPad", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (window != null) window.Exiting = true;
+            Shutdown(1);
+        }
+    }
+
+    void Start(string[] args)
+    {
         DispatcherUnhandledException += (_, x) =>
         {
             log.Write($"Error tampilan: {x.Exception}");
@@ -70,13 +87,20 @@ partial class App : Application
         }
         window.HiddenToTray += ShowTrayHint;
         tray = new TrayIcon(ShowWindow, Exit);
-        single.OnShowRequested(ShowWindow);
-        new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => tray.Show(engine.Status), Dispatcher).Start();
+        single!.OnShowRequested(ShowWindow);
+        new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
 
         log.Write($"NyaPad {version} dibuka");
         engine.Start();
         if (!settings.SetupDone) window.Open(Page.Setup);
-        if (!settings.SetupDone || !e.Args.Contains("--tray")) ShowWindow();
+        if (!settings.SetupDone || !args.Contains("--tray")) ShowWindow();
+    }
+
+    void ShowStatus()
+    {
+        var status = engine!.Status;
+        tray!.Show(status);
+        if (alert.Next(status) is { } text && !window!.IsActive) tray.Say(text);
     }
 
     void FinishSetup(bool goHome)
@@ -95,12 +119,13 @@ partial class App : Application
         try
         {
             EngineFactory.Restore(Data, Exe);
+            engine.MarkRestored();
             return "Selesai. Controllermu sudah terlihat lagi, dan NyaPad sedang berhenti.";
         }
         catch (Exception e)
         {
             log.Write($"Gagal memulihkan: {e}");
-            return $"Belum berhasil: {e.Message}";
+            return "Belum berhasil. Tutup HidHide Configuration Client kalau sedang terbuka, lalu coba lagi.";
         }
     }
 
@@ -122,6 +147,9 @@ partial class App : Application
 
     new void Exit()
     {
+        engine!.Stop();
+        if (engine.Status.RestoreFailed)
+            MessageBox.Show("Controllermu mungkin masih tersembunyi dari game. Tutup HidHide Configuration Client kalau sedang terbuka, lalu buka NyaPad lagi supaya controllernya dipulihkan.", "NyaPad", MessageBoxButton.OK, MessageBoxImage.Warning);
         window!.Exiting = true;
         Shutdown();
     }

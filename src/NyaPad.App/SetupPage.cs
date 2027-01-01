@@ -45,7 +45,7 @@ sealed class SetupPage : IPage
         // Build a step once, and again only when something it mentions changed
         var key = (step, step switch
         {
-            SetupStep.Driver => $"{s.State} {s.MissingDriver} {s.Error}",
+            SetupStep.Driver => $"{s.State} {s.MissingDriver} {s.RestoreFailed}",
             SetupStep.Controller => s.Problem ?? "",
             SetupStep.Conflicts => string.Join("|", s.Conflicts),
             _ => "",
@@ -73,7 +73,7 @@ sealed class SetupPage : IPage
         if (s.State == EngineState.Starting) return Step(1, "Mengecek driver…", []);
         if (s.MissingDriver is not { } driver)
             return Step(1, "NyaPad belum bisa jalan",
-                [Ui.T(s.Error ?? "Mesinnya sedang berhenti.", top: 6), Ui.Buttons(Ui.Button("Coba lagi", checkAgain, primary: true))]);
+                [Ui.T(StatusText.Detail(s), top: 6), Ui.Buttons(Ui.Button("Coba lagi", checkAgain, primary: true))]);
 
         var (use, url) = driver == Driver.HidHide
             ? ("menyembunyikan controller asli, supaya tombol tidak terbaca dobel", "https://github.com/nefarius/HidHide/releases/latest")

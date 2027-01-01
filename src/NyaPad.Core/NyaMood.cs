@@ -20,6 +20,7 @@ public static class NyaMood
     public static string Say(EngineStatus s) => s switch
     {
         { State: EngineState.DriverMissing } => $"Nya!! {s.MissingDriver} belum ada. Yuk pasang dulu.",
+        { State: EngineState.Failed, RestoreFailed: true } => "Nya!! Aku macet, dan controllermu mungkin masih tersembunyi.",
         { State: EngineState.Failed } => "Nya!! Ada yang macet. Controllermu sudah kukembalikan.",
         _ when s.Rivals.Any() => "Hmm, ada program lain yang ikut pegang controller.",
         { Problem: not null } => "Hmm, ada yang perlu kamu lihat.",

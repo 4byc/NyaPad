@@ -62,16 +62,18 @@ public sealed class PadSession(Func<IVirtualPad> createPad, IDeviceHider hider, 
 
     public void Dispose()
     {
+        Exception? padError = null;
         List<Exception> errors = [];
         try { RemoveVirtualPad(); }
-        catch (Exception e) { errors.Add(e); } // the real controllers must come back whatever happens here
+        catch (Exception e) { padError = e; } // the real controllers must come back whatever happens here
         foreach (var instanceId in hidden)
         {
             try { hider.Unhide(instanceId); }
             catch (Exception e) { errors.Add(e); }
         }
         hidden.Clear();
-        if (errors.Count > 0) throw new AggregateException(errors);
+        if (errors.Count > 0) throw new RestoreFailedException(padError == null ? errors : [padError, .. errors]);
+        if (padError != null) throw new AggregateException(padError);
     }
 
     void QueueRumble(byte large, byte small) => Interlocked.Exchange(ref pendingRumble, large << 8 | small);

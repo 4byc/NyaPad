@@ -36,6 +36,12 @@ public sealed class PadEngine(
         if (!thread.Join(StopLimit)) log?.Invoke("Mesin tidak berhenti tepat waktu");
     }
 
+    /// <summary>The controllers were shown again by hand after a failure.</summary>
+    public void MarkRestored()
+    {
+        if (thread is not { IsAlive: true }) status = new EngineStatus(EngineState.Stopped);
+    }
+
     public void Dispose() => Stop();
 
     void Run(CancellationToken token)
@@ -53,7 +59,7 @@ public sealed class PadEngine(
         catch (Exception e)
         {
             log?.Invoke(e.ToString());
-            status = new EngineStatus(EngineState.Failed, Error: e.Message);
+            status = new EngineStatus(EngineState.Failed, Error: e.Message, RestoreFailed: e is RestoreFailedException);
         }
     }
 
@@ -130,7 +136,7 @@ public sealed class PadEngine(
         var nextBattery = timing.Battery;
         var nextConflicts = TimeSpan.Zero;
         Task<IReadOnlyList<string>>? conflicts = null;
-        while (!token.IsCancellationRequested)
+        void Step()
         {
             source.Poll();
             session.Tick(clock.Elapsed);
@@ -155,6 +161,16 @@ public sealed class PadEngine(
                 nextConflicts = clock.Elapsed + timing.Conflicts;
             }
             Thread.Sleep(1);
+        }
+
+        try
+        {
+            while (!token.IsCancellationRequested) Step();
+        }
+        catch (Exception e)
+        {
+            log?.Invoke(e.ToString()); // now: an error while cleaning up would replace it
+            throw;
         }
         log?.Invoke($"Mesin berhenti setelah {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} input, rata-rata {total.AverageMs:0.000} ms, maksimum {total.MaxMs:0.00} ms");
     }

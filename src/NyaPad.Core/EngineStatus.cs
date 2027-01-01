@@ -12,6 +12,9 @@ public sealed class DriverMissingException(Driver driver) : Exception($"{driver}
 /// <summary>The real controller could not be hidden, so it must not be used: games would see it twice.</summary>
 public sealed class HideFailedException(string message, Exception inner) : Exception(message, inner);
 
+/// <summary>A real controller may still be hidden from games.</summary>
+public sealed class RestoreFailedException(IEnumerable<Exception> errors) : AggregateException(errors);
+
 /// <summary>Everything the window needs to know. Never changes; the engine replaces it as a whole.</summary>
 public sealed record EngineStatus(
     EngineState State,
@@ -22,7 +25,8 @@ public sealed record EngineStatus(
     bool WaitingForReturn = false,
     PadState Input = default,
     double LatencyMs = 0,
-    string? Problem = null)
+    string? Problem = null,
+    bool RestoreFailed = false)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 

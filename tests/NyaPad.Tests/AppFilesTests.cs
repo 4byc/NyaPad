@@ -35,6 +35,20 @@ public sealed class AppFilesTests : IDisposable
         Assert.Equal(content, File.ReadAllText(Settings + ".bad"));
     }
 
+    [Theory]
+    [InlineData("{\"SetupDone\": true}")]
+    [InlineData("{ half")]
+    public void Settings_in_use_by_another_program_do_not_stop_the_start(string content)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Settings, content);
+        using (File.Open(Settings, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(new AppSettings(), AppSettings.Load(Settings));
+        using (File.Open(Settings, FileMode.Open, FileAccess.Read, FileShare.Read)) // readable, but cannot be moved
+            AppSettings.Load(Settings);
+        Assert.True(File.Exists(Settings));
+    }
+
     [Fact]
     public void Log_adds_lines()
     {
