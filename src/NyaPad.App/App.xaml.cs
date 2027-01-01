@@ -54,18 +54,54 @@ partial class App : Application
 
         settings = AppSettings.Load(SettingsFile);
         engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write);
+        var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
+        var setup = new SetupPage(engine.Start, FinishSetup);
         window = new MainWindow(() => engine.Status, new()
         {
-            [Page.Home] = new HomePage(engine.Start, () => { }),
+            [Page.Home] = new HomePage(engine.Start, OpenSetup),
+            [Page.Setup] = setup,
+            [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, Data, version),
         });
+        void OpenSetup()
+        {
+            setup.Restart();
+            engine.Start();
+            window!.Open(Page.Setup);
+        }
         window.HiddenToTray += ShowTrayHint;
         tray = new TrayIcon(ShowWindow, Exit);
         single.OnShowRequested(ShowWindow);
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => tray.Show(engine.Status), Dispatcher).Start();
 
-        log.Write($"NyaPad {typeof(App).Assembly.GetName().Version?.ToString(3)} dibuka");
+        log.Write($"NyaPad {version} dibuka");
         engine.Start();
-        if (!e.Args.Contains("--tray")) ShowWindow();
+        if (!settings.SetupDone) window.Open(Page.Setup);
+        if (!settings.SetupDone || !e.Args.Contains("--tray")) ShowWindow();
+    }
+
+    void FinishSetup(bool goHome)
+    {
+        if (!settings.SetupDone)
+        {
+            settings = settings with { SetupDone = true };
+            settings.Save(SettingsFile);
+        }
+        if (goHome) window!.Open(Page.Home);
+    }
+
+    string Restore()
+    {
+        engine!.Stop();
+        try
+        {
+            EngineFactory.Restore(Data, Exe);
+            return "Selesai. Controllermu sudah terlihat lagi, dan NyaPad sedang berhenti.";
+        }
+        catch (Exception e)
+        {
+            log.Write($"Gagal memulihkan: {e}");
+            return $"Belum berhasil: {e.Message}";
+        }
     }
 
     static IEnumerable<string> ProcessNames()

@@ -26,11 +26,44 @@ static class Screenshots
     public static void Save(string folder)
     {
         Directory.CreateDirectory(folder);
+        Pages(folder);
         foreach (var (name, status) in Samples)
         {
-            var window = new MainWindow(() => status, new() { [Page.Home] = new HomePage(() => { }, () => { }) });
+            var window = Make(() => status);
             Picture(window, Path.Combine(folder, $"utama-{name}.png"), 884, 601);
             Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 604, 441);
+        }
+    }
+
+    static MainWindow Make(Func<EngineStatus> status) => new(status, new()
+    {
+        [Page.Home] = new HomePage(() => { }, () => { }),
+        [Page.Setup] = new SetupPage(() => { }, _ => { }),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, "", "0.1.0"),
+    });
+
+    static void Pages(string folder)
+    {
+        var window = Make(() => Ready);
+        window.Open(Page.Settings);
+        Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
+        Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);
+        var steps = new Dictionary<string, EngineStatus>
+        {
+            ["driver"] = Samples["driver"],
+            ["controller"] = Samples["menunggu"],
+            ["bentrok"] = Ready with { Conflicts = ["DS4Windows", ConflictCheck.Steam] },
+            ["tes"] = Ready,
+            ["selesai"] = Ready with { Input = new(PadButtons.Circle | PadButtons.Square | PadButtons.Triangle, 0, 0, 30000, 0, 0, 0) },
+        };
+        var status = Ready;
+        window = Make(() => status);
+        foreach (var (name, s) in steps)
+        {
+            status = s;
+            window.Open(Page.Setup);
+            Picture(window, Path.Combine(folder, $"setup-{name}.png"), 884, 601);
+            Picture(window, Path.Combine(folder, $"setup-{name}-kecil.png"), 604, 441);
         }
     }
 
