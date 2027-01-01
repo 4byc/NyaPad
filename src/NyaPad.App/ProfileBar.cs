@@ -4,23 +4,24 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-/// <summary>The floating bar at the bottom: the active profile, with the previous and next one a click away.</summary>
+/// <summary>The floating bar at the bottom: the active profile, with the previous and next one and the home page a click away.</summary>
 sealed class ProfileBar
 {
     readonly ProfileKeeper profile;
     readonly TextBlock name = Ui.T("", 14, bold: true), about = Ui.T("", 12, Theme.Muted);
-    readonly Button previous, next;
+    readonly Button home, previous, next;
     (ProfileSet, int)? shown;
 
     public FrameworkElement View { get; }
 
-    public ProfileBar(ProfileKeeper profile, Action openProfiles)
+    public ProfileBar(ProfileKeeper profile, Action goHome, Action openProfiles)
     {
         this.profile = profile;
         foreach (var t in (TextBlock[])[name, about]) (t.TextWrapping, t.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
         var text = Ui.Stack(name, about);
         (text.Width, text.VerticalAlignment, text.Margin) = (210, VerticalAlignment.Center, new Thickness(8, 0, 14, 0));
 
+        home = Ui.Icon("\uE80F", L.T("Home", "Utama"), goHome);
         previous = Ui.Icon("\uE76B", L.T("Previous profile", "Profil sebelumnya"), () => Move(-1));
         next = Ui.Icon("\uE76C", L.T("Next profile", "Profil berikutnya"), () => Move(1));
         var open = Ui.Icon("\uE8FD", L.T("All profiles", "Semua profil"), openProfiles);
@@ -28,10 +29,10 @@ sealed class ProfileBar
         (open.Background, open.Width, open.Margin) = (Theme.Accent, 52, new Thickness(6, 0, 6, 0));
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var e in (UIElement[])[text, previous, open, next]) row.Children.Add(e);
+        foreach (var e in (UIElement[])[home, text, previous, open, next]) row.Children.Add(e);
         View = new Border
         {
-            Child = row, Background = Theme.BarBg, BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(28), Padding = new Thickness(14, 8, 12, 8),
+            Child = row, Background = Theme.BarBg, BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(28), Padding = new Thickness(12, 8, 12, 8),
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.45 },
         };
     }
@@ -43,8 +44,9 @@ sealed class ProfileBar
         profile.Select(items[(at + by + items.Count) % items.Count].Id);
     }
 
-    public void Show()
+    public void Show(bool atHome)
     {
+        home.IsEnabled = !atHome;
         var now = (profile.Set, profile.Active.Id);
         if (shown is { } s && s.Item2 == now.Id && ReferenceEquals(s.Item1, now.Set)) return;
         if (shown is { } old && old.Item2 != now.Id) Motion.Fade(name);

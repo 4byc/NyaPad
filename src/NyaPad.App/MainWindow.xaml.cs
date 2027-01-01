@@ -16,6 +16,7 @@ partial class MainWindow : Window
     readonly DispatcherTimer timer;
     readonly ProfileKeeper profile;
     readonly Action openSetup;
+    readonly Button brand;
     ProfileBar bar = null!;
     Button size = null!;
     Page current;
@@ -28,11 +29,16 @@ partial class MainWindow : Window
     {
         (this.status, this.profile, this.openSetup) = (status, profile, openSetup);
         InitializeComponent();
-        Brand.Children.Add(NyaView.Face(Mood.Happy, 30));
+        var logo = new StackPanel { Orientation = Orientation.Horizontal };
+        logo.Children.Add(NyaView.Face(Mood.Happy, 30));
         var name = Ui.T("NyaPad", 16, bold: true);
         name.Margin = new Thickness(10, 0, 0, 0);
         name.VerticalAlignment = VerticalAlignment.Center;
-        Brand.Children.Add(name);
+        logo.Children.Add(name);
+        brand = Motion.Press(new Button { Content = logo, Style = (Style)FindResource("NavItem"), Padding = new Thickness(8, 4, 14, 4) });
+        brand.Click += (_, _) => Open(Page.Home);
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand, true); // part of it is in the strip that moves the window
+        Brand.Children.Add(brand);
 
         SourceInitialized += (_, _) => Theme.DarkTitleBar(this);
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh(), Dispatcher);
@@ -54,11 +60,13 @@ partial class MainWindow : Window
         nav.Clear();
         Nav.Children.Clear();
         NavBottom.Children.Clear();
-        AddNav(Nav, Page.Home, "\uE7FC", L.T("Home", "Utama"));
+        AddNav(Nav, Page.Home, "\uE80F", L.T("Home", "Utama"));
         AddNav(Nav, Page.Profiles, "\uE8FD", L.T("Profiles", "Profil"));
         AddNav(NavBottom, Page.Setup, "\uE90F", "Setup", openSetup);
         AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
-        bar = new ProfileBar(profile, () => Open(Page.Profiles));
+        brand.ToolTip = L.T("Home", "Utama");
+        System.Windows.Automation.AutomationProperties.SetName(brand, L.T("NyaPad, go to Home", "NyaPad, ke Utama"));
+        bar = new ProfileBar(profile, () => Open(Page.Home), () => Open(Page.Profiles));
         Bar.Content = bar.View;
         SetWindowButtons();
         Open(open);
@@ -82,7 +90,7 @@ partial class MainWindow : Window
     public void Refresh()
     {
         pages[current].Show(status());
-        bar.Show();
+        bar.Show(atHome: current == Page.Home);
     }
 
     void RunTimer() => timer.IsEnabled = IsVisible && WindowState != WindowState.Minimized;
