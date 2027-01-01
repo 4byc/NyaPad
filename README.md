@@ -1,0 +1,45 @@
+<p align="center"><img src="assets/nyapad.png" width="96" alt="Nya holding a controller"></p>
+
+# NyaPad
+
+Use a DualShock 4 in Windows games. NyaPad hides the real controller from games, so presses don't count twice, and gives them a virtual one instead.
+
+## What it does
+
+- Three outputs: Xbox, PlayStation (a virtual DualShock 4) or Original (the controller as it is).
+- Buttons, sticks and triggers can be changed, with a check for stick drift.
+- Light color, rumble, gyro, and the touchpad as a mouse.
+- Profiles, which can switch by themselves per program.
+- English, with Bahasa Indonesia in Settings.
+
+## Install
+
+You need Windows 10 or 11 (64-bit), a DualShock 4, and two free drivers that are **not** included: [HidHide](https://github.com/nefarius/HidHide/releases/latest) and [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest). NyaPad's setup opens these pages for you. The steps are in [installer/README.txt](installer/README.txt) ([Bahasa Indonesia](installer/BACA-DULU.txt)).
+
+Tested on one PC with one controller (DualShock 4 v2), by USB and Bluetooth.
+
+## Privacy and safety
+
+- NyaPad makes no internet connections and has no telemetry. Links open in your browser, only when you click them.
+- It runs without admin rights. Only the two drivers need them.
+- Settings, profiles and a log stay in `%APPDATA%\NyaPad`.
+- It doesn't read or change games. Some online games may still object to virtual controllers; check the game's rules first.
+- The ViGEmBus project has ended, so the driver no longer gets updates. Download it only from the page above.
+- The installer isn't digitally signed.
+
+## Build
+
+Needs the .NET 10 SDK.
+
+```powershell
+dotnet test tests\NyaPad.Tests
+.\tools\Buat-Installer.ps1    # makes dist\NyaPad-Setup.msi, installs nothing
+```
+
+## Legal
+
+Copyright (c) 2027 Maykel Murpi Walidan the First (byc). All rights reserved; this is a private project.
+
+Software by others keeps its own license (MIT and zlib), listed in [installer/THIRD-PARTY.txt](installer/THIRD-PARTY.txt).
+
+NyaPad is not made, approved or sponsored by Sony, Microsoft or Nefarius. DualShock and PlayStation are trademarks of Sony Interactive Entertainment; Xbox and Windows are trademarks of Microsoft. The names only say what NyaPad works with.
