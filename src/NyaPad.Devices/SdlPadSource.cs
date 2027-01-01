@@ -136,6 +136,8 @@ public sealed unsafe class SdlPadSource : IDisposable
             Problem?.Invoke($"{name} tidak bisa dibuka: {SDL_GetError()}");
             return;
         }
+        // SDL leaves the light at a blue so dim that it looks off.
+        SDL_SetGamepadLED(handle, 0, 0, 255);
         open[(uint)id] = new OpenPad { Handle = (nint)handle, ChangedAt = NowNs };
         var bluetooth = SDL_GetGamepadConnectionState(handle) == SDL_JoystickConnectionState.SDL_JOYSTICK_CONNECTION_WIRELESS;
         Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth));
