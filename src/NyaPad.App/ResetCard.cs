@@ -23,7 +23,8 @@ sealed class ResetCard
         {
             profile.Change(_ => Profile.Default);
             Set(asking: false, done: true);
-        }, primary: true);
+        });
+        (confirm.Foreground, confirm.BorderBrush) = (Theme.Bad, Theme.Bad);
         cancel = Ui.Button(L.T("Cancel", "Batal"), () => Set(asking: false, done: false));
         View = Ui.Card(Ui.Stack(
             Ui.T(L.T("Reset to defaults", "Kembalikan ke awal"), 15, bold: true),

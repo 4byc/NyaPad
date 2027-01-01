@@ -102,8 +102,7 @@ partial class App : Application
             openSetup = OpenSetup;
             return new()
             {
-                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => window!.Open(Page.Light), OpenControl), () => store.Problem),
-                [Page.Light] = new LightPage(profile, GoHome),
+                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, OpenControl), () => store.Problem),
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,

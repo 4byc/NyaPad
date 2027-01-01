@@ -129,6 +129,44 @@ public class MouseControlTests
         Assert.Equal(600, mouse.Wheel); // the page follows the fingers: down shows what is above
     }
 
+    void Swipe(float from, float to, float fromY = 0.5f, float toY = 0.5f)
+    {
+        for (var i = 0; i <= 20; i++) control.Touch(new(true, from + (to - from) * i / 20, fromY + (toY - fromY) * i / 20, 2), Slide, two: true);
+        control.Touch(default, Slide);
+    }
+
+    [Fact]
+    public void Two_fingers_to_the_right_go_back_once()
+    {
+        Swipe(0.1f, 0.9f);
+        Assert.Equal(["Back down", "Back up"], mouse.Clicks);
+        Assert.Equal((0, 0, 0), (mouse.X, mouse.Y, mouse.Wheel));
+    }
+
+    [Fact]
+    public void Two_fingers_to_the_left_go_forward_each_time()
+    {
+        Swipe(0.9f, 0.5f);
+        Swipe(0.9f, 0.5f);
+        Assert.Equal(["Forward down", "Forward up", "Forward down", "Forward up"], mouse.Clicks);
+    }
+
+    [Fact]
+    public void Slanted_scrolling_never_goes_back()
+    {
+        Swipe(0.3f, 0.6f, 0.1f, 0.9f);
+        Assert.Empty(mouse.Clicks);
+        Assert.InRange(mouse.Wheel, 900, 960);
+    }
+
+    [Fact]
+    public void Small_sideways_movement_does_nothing()
+    {
+        Swipe(0.5f, 0.58f);
+        Assert.Empty(mouse.Clicks);
+        Assert.Equal(0, mouse.Wheel);
+    }
+
     [Fact]
     public void Slow_scrolling_is_not_lost()
     {

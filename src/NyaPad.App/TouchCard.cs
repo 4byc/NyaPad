@@ -95,7 +95,7 @@ sealed class TouchCard
             z.Action.SelectedIndex = (int)t[z.Zone];
         }
         hint.Text = t.Layout != TouchLayout.Whole ? L.T("Click or tap an area.", "Klik atau tap salah satu area.")
-            : t.Mouse ? L.T("One finger moves the mouse, two fingers scroll. Click with one finger: left. With two: right.", "Satu jari menggerakkan mouse, dua jari scroll. Klik satu jari: kiri. Dua jari: kanan.")
+            : t.Mouse ? L.T("Two fingers: scroll, or swipe sideways for back and forward. Click with two: right click.", "Dua jari: scroll, atau geser ke samping untuk kembali/maju. Klik dua jari: klik kanan.") + (t.Tap ? L.T(" To drag: tap, then touch again and slide.", " Untuk drag: tap, lalu sentuh lagi dan geser.") : "")
             : L.T("A click is one button, set under Buttons.", "Klik menjadi satu tombol, diatur di bagian Tombol.");
         (slide.IsChecked, tap.IsChecked) = (t.Mouse, t.Tap);
         tap.Show(t.Mouse || t.Layout != TouchLayout.Whole);

@@ -16,8 +16,10 @@ public sealed unsafe class WindowsMouse : IMouse
         {
             MouseButtons.Left => down ? 0x0002u : 0x0004u,
             MouseButtons.Right => down ? 0x0008u : 0x0010u,
+            MouseButtons.Back or MouseButtons.Forward => down ? 0x0080u : 0x0100u,
             _ => down ? 0x0020u : 0x0040u,
         },
+        Data = button switch { MouseButtons.Back => 1, MouseButtons.Forward => 2, _ => 0 },
     });
 
     public void Scroll(int amount) => Send(new MouseInput { Data = (uint)amount, Flags = 0x0800 });

@@ -6,7 +6,7 @@ using NyaPad.Core;
 namespace NyaPad.App;
 
 /// <summary>The parts of the controls page, in the order they are shown.</summary>
-enum ControlSection { General, Buttons, Touchpad, Sticks, Check }
+enum ControlSection { General, Light, Buttons, Touchpad, Sticks, Check }
 
 sealed class ControlPage : IPage
 {
@@ -21,6 +21,7 @@ sealed class ControlPage : IPage
     readonly StickPart left, right;
     readonly CheckCard check;
     readonly TouchCard touch;
+    readonly LightPage light;
     readonly OutputCard output;
     readonly FrameworkElement[] unused; // cards that do nothing in the original mode
     public CheckCard Check => check;
@@ -45,6 +46,7 @@ sealed class ControlPage : IPage
 
         output = new OutputCard(Set);
         touch = new TouchCard(Set);
+        light = new LightPage(profile);
         check = new CheckCard((l, r) => Set(p => p with
         {
             LeftStick = l is { } a ? p.LeftStick with { DeadZone = a } : p.LeftStick,
@@ -66,6 +68,7 @@ sealed class ControlPage : IPage
 
         tabs = new Tabs("control",
             ("Mode", new Columns(output.View, shake)),
+            (L.T("Light", "Lampu"), light.View),
             (L.T("Buttons", "Tombol"), buttons),
             (L.T("Touchpad and motion", "Touchpad dan gerak"), touch.View),
             (L.T("Sticks", "Stik"), sticks),
@@ -76,11 +79,12 @@ sealed class ControlPage : IPage
     public void Show(EngineStatus s)
     {
         var p = profile.Current;
-        notUsed.Show(p.Output == OutputMode.Native && tabs.Current is >= 1 and <= 3);
+        notUsed.Show(p.Output == OutputMode.Native && Section is ControlSection.Buttons or ControlSection.Touchpad or ControlSection.Sticks);
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
         check.Show(s);
         touch.Show(s);
+        if (Section == ControlSection.Light) light.Show(s);
         left.Stick.Show(s.Input.LeftX, s.Input.LeftY, p.LeftStick);
         right.Stick.Show(s.Input.RightX, s.Input.RightY, p.RightStick);
     }

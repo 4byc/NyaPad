@@ -16,7 +16,7 @@ interface IPage
 }
 
 /// <summary>What the home page can open.</summary>
-sealed record HomeLinks(Action Restart, Action Setup, Action Light, Action<ControlSection> Control);
+sealed record HomeLinks(Action Restart, Action Setup, Action<ControlSection> Control);
 
 sealed class HomePage : IPage
 {
@@ -76,7 +76,7 @@ sealed class HomePage : IPage
         bothSticks = new Viewbox { Child = pair };
         Motion.Alive(lightPicture, t => glow = 0.9 + 0.16 * Math.Sin(t * 2));
         tiles.Add(controller = new Tile("Controller", new PadStage(pad), () => links.Control(ControlSection.Check), accent: true), isWide: true);
-        tiles.Add(light = new Tile(L.T("Light", "Lampu"), lightPicture, links.Light));
+        tiles.Add(light = new Tile(L.T("Light", "Lampu"), lightPicture, () => links.Control(ControlSection.Light)));
         tiles.Add(mode = new Tile("Mode", faces, () => links.Control(ControlSection.General)));
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
         tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), bothSticks, () => links.Control(ControlSection.Sticks)));

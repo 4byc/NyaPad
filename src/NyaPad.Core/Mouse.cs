@@ -1,7 +1,7 @@
 namespace NyaPad.Core;
 
 [Flags]
-public enum MouseButtons { None = 0, Left = 1, Right = 2, Middle = 4 }
+public enum MouseButtons { None = 0, Left = 1, Right = 2, Middle = 4, Back = 8, Forward = 16 }
 
 public interface IMouse
 {
@@ -29,6 +29,7 @@ public sealed class MouseControl(IMouse mouse)
     const double PixelsPerWidth = 20, PixelsPerHeight = 10; // per step of speed; the touchpad is twice as wide as high
     const double WheelPerHeight = 24;                       // per step of speed; 120 is one step of a mouse wheel
     const int WheelStep = 30;                               // sent in quarters of a wheel step
+    const double Decided = 0.04, SwipeLength = 0.15;        // parts of the height and of the width
     const double PixelsPerRadian = 24;                      // per step of speed
     const float AtRest = 0.02f;                             // radians per second; the sensor is never fully still
     const short Aiming = 8192;                              // L2 a quarter down
@@ -37,18 +38,21 @@ public sealed class MouseControl(IMouse mouse)
 
     TouchPoint last;
     double restWheel;
+    double sideways, along; // how far two fingers went, in parts of the touchpad
+    bool? scrolling;        // what they do until they lift; null while they have hardly moved
+    bool swiped;
     double restX, restY; // parts of a pixel, kept so slow movement is not lost
     MouseButtons held;
 
-    /// <param name="two">Two fingers are down: they scroll instead.</param>
+    /// <param name="two">Two fingers are down: they scroll, or go back and forward.</param>
     public void Touch(TouchPoint finger, TouchpadSettings s, bool two = false)
     {
         if (s.Mouse && finger.Down && last.Down && finger.Contact == last.Contact)
         {
-            if (two) Scroll((finger.Y - last.Y) * WheelPerHeight * s.Speed);
+            if (two) Two(finger.X - last.X, finger.Y - last.Y, s.Speed);
             else Move((finger.X - last.X) * PixelsPerWidth * s.Speed, (finger.Y - last.Y) * PixelsPerHeight * s.Speed);
         }
-        if (!two) restWheel = 0;
+        if (!two) (restWheel, sideways, along, scrolling, swiped) = (0, 0, 0, null, false);
         last = finger;
     }
 
@@ -67,6 +71,26 @@ public sealed class MouseControl(IMouse mouse)
         foreach (var b in All)
             if (((held ^ buttons) & b & buttons) != 0) mouse.Button(b, down: true);
         held = buttons;
+    }
+
+    void Two(double x, double y, int speed)
+    {
+        (sideways, along) = (sideways + x, along + y);
+        if (scrolling == null)
+        {
+            var (width, height) = (Math.Abs(sideways) * 2, Math.Abs(along));
+            if (Math.Max(width, height) < Decided) return;
+            scrolling = height >= width;
+            y = along;
+        }
+        if (scrolling == true) Scroll(y * WheelPerHeight * speed);
+        else if (!swiped && Math.Abs(sideways) >= SwipeLength)
+        {
+            swiped = true;
+            var button = sideways > 0 ? MouseButtons.Back : MouseButtons.Forward;
+            mouse.Button(button, down: true);
+            mouse.Button(button, down: false);
+        }
     }
 
     void Scroll(double amount)

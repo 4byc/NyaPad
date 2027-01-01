@@ -17,9 +17,9 @@ public class TapTests
     {
         Assert.Equal(TouchAction.Off, Touch(1000));
         Assert.Equal(TouchAction.MouseLeft, Lift(1100));
-        Assert.Equal(TimeSpan.FromMilliseconds(1150), click.TapEnds);
-        Assert.Equal(TouchAction.Off, Lift(1150));
-        Assert.Null(click.TapEnds);
+        Assert.Equal(TimeSpan.FromMilliseconds(1280), click.Due);
+        Assert.Equal(TouchAction.Off, Lift(1280));
+        Assert.Null(click.Due);
     }
 
     [Fact]
@@ -29,6 +29,60 @@ public class TapTests
         Touch(1010, two: true);
         Touch(1090);
         Assert.Equal(TouchAction.MouseRight, Lift(1100));
+    }
+
+    [Fact]
+    public void Finger_that_comes_back_after_a_tap_drags_until_it_lifts()
+    {
+        Touch(1000);
+        Assert.Equal(TouchAction.MouseLeft, Lift(1100));
+        Assert.Equal(TouchAction.MouseLeft, Touch(1200));
+        Assert.Null(click.Due);
+        Assert.Equal(TouchAction.MouseLeft, Touch(3000, x: 0.9f));
+        Assert.Equal(TouchAction.Off, Lift(3010));
+        Assert.Null(click.Due);
+    }
+
+    [Fact]
+    public void Two_taps_are_two_clicks()
+    {
+        Touch(1000);
+        Lift(1100);
+        Touch(1200);
+        Assert.Equal(TouchAction.Off, Lift(1260)); // lets go of the first one
+        Assert.Equal(TimeSpan.FromMilliseconds(1280), click.Due);
+        Assert.Equal(TouchAction.MouseLeft, Lift(1280));
+        Assert.Equal(TouchAction.Off, Lift(1460));
+        Assert.Null(click.Due);
+    }
+
+    [Fact]
+    public void Two_fingers_after_a_tap_scroll_and_do_not_drag()
+    {
+        Touch(1000);
+        Lift(1100);
+        Touch(1200);
+        Assert.Equal(TouchAction.Off, Touch(1210, two: true));
+        Assert.Equal(TouchAction.Off, Touch(1400, y: 0.9f, two: true));
+    }
+
+    [Fact]
+    public void Finger_that_comes_back_late_only_moves_the_mouse()
+    {
+        Touch(1000);
+        Lift(1100);
+        Assert.Equal(TouchAction.Off, Touch(1400));
+        Assert.Equal(TouchAction.Off, Touch(1500, x: 0.9f));
+    }
+
+    [Fact]
+    public void Pressing_during_a_drag_ends_it_with_the_press()
+    {
+        Touch(1000);
+        Lift(1100);
+        Touch(1200);
+        Assert.Equal(TouchAction.MouseLeft, Touch(1300, x: 0.9f, pressed: true));
+        Assert.Equal(TouchAction.Off, Touch(1400, x: 0.9f));
     }
 
     [Fact]
@@ -77,6 +131,6 @@ public class TapTests
     {
         Touch(1000, settings: new());
         Assert.Null(Lift(1100, new()));
-        Assert.Null(click.TapEnds);
+        Assert.Null(click.Due);
     }
 }

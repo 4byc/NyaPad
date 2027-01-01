@@ -6,7 +6,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-sealed class LightPage : IPage
+sealed class LightPage
 {
     static (string Name, Rgb Color)[] Presets =>
     [
@@ -32,7 +32,7 @@ sealed class LightPage : IPage
 
     public FrameworkElement View { get; }
 
-    public LightPage(ProfileKeeper profile, Action back)
+    public LightPage(ProfileKeeper profile)
     {
         this.profile = profile;
         presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
@@ -60,7 +60,7 @@ sealed class LightPage : IPage
                 Ui.Row(L.T("Saturation", "Kepekatan"), saturation),
                 Ui.Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
                 lowBattery));
-        View = Ui.Stack(Ui.Head(L.T("Light", "Lampu"), back), notUsed, new Columns(Ui.Card(pad), settings));
+        View = Ui.Stack(notUsed, new Columns(Ui.Card(pad), settings));
     }
 
     public void Show(EngineStatus s)

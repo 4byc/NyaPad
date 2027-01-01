@@ -7,7 +7,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum Page { Home, Profiles, Light, Control, Setup, Settings }
+enum Page { Home, Profiles, Control, Setup, Settings }
 
 partial class MainWindow : Window
 {
@@ -95,7 +95,7 @@ partial class MainWindow : Window
     }
 
     // Light and controls are opened from the home page, so they belong to it
-    static Page Place(Page page) => page is Page.Light or Page.Control ? Page.Home : page;
+    static Page Place(Page page) => page is Page.Control ? Page.Home : page;
 
     void MovePill(Button button, bool animate)
     {

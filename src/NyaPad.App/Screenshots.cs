@@ -78,8 +78,7 @@ static class Screenshots
 
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
-        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }), () => null),
-        [Page.Light] = new LightPage(Sample, () => { }),
+        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, _ => { }), () => null),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
@@ -90,6 +89,9 @@ static class Screenshots
     {
         Sample.Load();
         var window = Make(() => Ready);
+        var control = (ControlPage)window.PageOf(Page.Control);
+        window.Open(Page.Control);
+        control.Open(ControlSection.Light);
         foreach (var (name, light) in new Dictionary<string, LightSettings>
         {
             ["bawaan"] = new(),
@@ -98,12 +100,11 @@ static class Screenshots
         })
         {
             Sample.Change(p => p with { Light = light });
-            window.Open(Page.Light);
             Picture(window, Path.Combine(folder, $"lampu-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"lampu-{name}-kecil.png"), 704, 511);
         }
         Sample.Change(_ => new Profile());
-        window.Open(Page.Control);
+        control.Open(ControlSection.General);
         Picture(window, Path.Combine(folder, "kontrol-bawaan.png"), 1124, 731);
         Sample.Change(p => p with
         {
@@ -113,13 +114,16 @@ static class Screenshots
             Touchpad = new() { Layout = TouchLayout.Corners, Mouse = true },
             Gyro = new() { Mode = GyroMode.WhileL2 },
         });
-        var control = (ControlPage)window.PageOf(Page.Control);
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 6; i++)
         {
             control.Open((ControlSection)i);
             Picture(window, Path.Combine(folder, $"kontrol-{i}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"kontrol-{i}-kecil.png"), 704, 1000);
         }
+        Sample.Change(p => p with { Touchpad = new() { Mouse = true } });
+        control.Open(ControlSection.Touchpad);
+        Picture(window, Path.Combine(folder, "kontrol-laptop.png"), 1124, 731);
+        control.Open(ControlSection.Check);
         var check = ((ControlPage)window.PageOf(Page.Control)).Check;
         check.Use(Drift(0.6, 3), Drift(4.2, 3));
         Picture(window, Path.Combine(folder, "kontrol-drift.png"), 1124, 731);
@@ -128,7 +132,7 @@ static class Screenshots
         Sample.Change(_ => new Profile { Output = OutputMode.Native });
         control.Open(ControlSection.Buttons);
         Picture(window, Path.Combine(folder, "kontrol-asli.png"), 1124, 731);
-        window.Open(Page.Light);
+        control.Open(ControlSection.Light);
         Picture(window, Path.Combine(folder, "lampu-asli.png"), 704, 800);
         Sample.Change(_ => new Profile());
         window.Open(Page.Profiles);

@@ -37,10 +37,12 @@ public sealed record TouchpadSettings
     };
 }
 
-/// <summary>Decides what a click on the touchpad does. The place where the click starts counts until it ends.</summary>
+/// <summary>Decides what a click or tap on the touchpad does. The place where it starts counts until it ends.</summary>
 public sealed class TouchClick
 {
-    static readonly TimeSpan LongestTap = TimeSpan.FromMilliseconds(200), TapLength = TimeSpan.FromMilliseconds(50);
+    static readonly TimeSpan LongestTap = TimeSpan.FromMilliseconds(200);
+    static readonly TimeSpan TapLength = TimeSpan.FromMilliseconds(50), BetweenTaps = TimeSpan.FromMilliseconds(20);
+    static readonly TimeSpan DragWait = TimeSpan.FromMilliseconds(180); // a left tap stays down this long, so the finger can come back and drag
     const float StillX = 0.03f, StillY = 0.06f; // the touchpad is twice as wide as high
 
     TouchPoint last = new(false, 0, 0);
@@ -49,41 +51,59 @@ public sealed class TouchClick
 
     TouchPoint landed; // where the newest finger came down
     TimeSpan landedAt;
-    bool touching, still, twoTouched, tapTwo;
+    bool touching, still, twoTouched;
+    bool tapped, tapTwo, tapAgain, dragging;
 
-    /// <summary>When a tap lets go again; <see cref="Update"/> must be called then.</summary>
-    public TimeSpan? TapEnds { get; private set; }
+    /// <summary>When <see cref="Update"/> must be called again, also without new input.</summary>
+    public TimeSpan? Due { get; private set; }
 
     /// <summary>What the touchpad does now, or null if it is a normal button.</summary>
     public TouchAction? Update(in PadState s, TouchpadSettings t, TimeSpan now = default)
     {
+        var laptop = t.Layout == TouchLayout.Whole && t.Mouse;
         var pressed = (s.Buttons & PadButtons.Touchpad) != 0;
-        Tap(s, pressed, t, now);
+        Wait(now);
+        if (s.Touch.Down) Finger(s, pressed, laptop, now);
+        else if (touching) Lifted(t.Tap && (laptop || t.Layout != TouchLayout.Whole) && still && !pressed && now - landedAt <= LongestTap, laptop, now);
+        touching = s.Touch.Down;
+
         if (s.Touch.Down) last = s.Touch;
         if (!pressed) start = null;
         else if (start == null) (start, two) = (last, s.Touch.Down && s.Second.Down);
 
         if (t.Layout == TouchLayout.Whole && !t.Mouse) return null;
-        var at = start ?? (TapEnds != null ? last : null);
-        if (at == null) return TouchAction.Off;
-        if (t.Layout != TouchLayout.Whole) return t[Zone(at.Value, t.Layout)];
+        if (start == null && dragging) return TouchAction.MouseLeft;
+        if ((start ?? (tapped ? last : null)) is not { } at) return TouchAction.Off;
+        if (!laptop) return t[Zone(at, t.Layout)];
         return (start != null ? two : tapTwo) ? TouchAction.MouseRight : TouchAction.MouseLeft;
     }
 
-    void Tap(in PadState s, bool pressed, TouchpadSettings t, TimeSpan now)
+    void Wait(TimeSpan now)
     {
-        if (TapEnds <= now) TapEnds = null;
-        var finger = s.Touch;
-        if (finger.Down)
+        if (!(Due <= now)) return;
+        (tapped, Due) = (tapAgain, tapAgain ? now + DragWait : null);
+        tapAgain = false;
+    }
+
+    void Finger(in PadState s, bool pressed, bool laptop, TimeSpan now)
+    {
+        if (!touching)
         {
-            if (!touching) (landedAt, still, twoTouched) = (now, true, false);
-            if (!touching || finger.Contact != landed.Contact) landed = finger;
-            still &= !pressed && Math.Abs(finger.X - landed.X) < StillX && Math.Abs(finger.Y - landed.Y) < StillY;
-            twoTouched |= s.Second.Down;
+            (landedAt, still, twoTouched) = (now, true, false);
+            if (tapped && !tapTwo && laptop) (dragging, tapped, Due) = (true, false, null);
         }
-        else if (touching && still && !pressed && now - landedAt <= LongestTap && t.Tap && (t.Mouse || t.Layout != TouchLayout.Whole))
-            (TapEnds, tapTwo) = (now + TapLength, twoTouched);
-        touching = finger.Down;
+        if (!touching || s.Touch.Contact != landed.Contact) landed = s.Touch;
+        still &= !pressed && Math.Abs(s.Touch.X - landed.X) < StillX && Math.Abs(s.Touch.Y - landed.Y) < StillY;
+        twoTouched |= s.Second.Down;
+        dragging &= laptop && !pressed && !s.Second.Down;
+    }
+
+    void Lifted(bool tap, bool laptop, TimeSpan now)
+    {
+        // The second of two taps: first let go of the one that could have become a drag
+        if (tap && dragging) (tapAgain, tapTwo, Due) = (true, false, now + BetweenTaps);
+        else if (tap) (tapped, tapTwo, Due) = (true, twoTouched, now + (laptop && !twoTouched ? DragWait : TapLength));
+        dragging = false;
     }
 
     public static TouchZone Zone(TouchPoint at, TouchLayout layout) => (at.X >= 0.5f, layout == TouchLayout.Corners && at.Y >= 0.5f) switch

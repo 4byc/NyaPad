@@ -27,8 +27,8 @@ sealed class ProfileBar
         previous = Ui.Icon("\uE76B", L.T("Previous profile", "Profil sebelumnya"), () => Move(-1));
         next = Ui.Icon("\uE76C", L.T("Next profile", "Profil berikutnya"), () => Move(1));
         var open = Ui.Icon("\uE8FD", L.T("All profiles", "Semua profil"), openProfiles);
-        ((TextBlock)open.Content).Foreground = Theme.OnAccent;
-        (open.Background, open.Width, open.Margin) = (Theme.Accent, 52, new Thickness(6, 0, 6, 0));
+        ((TextBlock)open.Content).Foreground = Theme.Text;
+        (open.Background, open.Width, open.Margin) = (Theme.AccentSoft, 52, new Thickness(6, 0, 6, 0));
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var e in (UIElement[])[home, icon, text, previous, open, next]) row.Children.Add(e);

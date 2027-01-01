@@ -302,7 +302,7 @@ public sealed class PadEngine(
                 testEnds = null;
                 RumbleAsAsked();
             }
-            if (click.TapEnds <= clock.Elapsed && session.ActiveId is { } tapped) Send(tapped, status.Input);
+            if (click.Due <= clock.Elapsed && session.ActiveId is { } tapped) Send(tapped, status.Input);
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 
