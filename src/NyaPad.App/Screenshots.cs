@@ -41,8 +41,8 @@ static class Screenshots
         foreach (var (name, status) in Samples)
         {
             var window = Make(() => status);
-            Picture(window, Path.Combine(folder, $"utama-{name}.png"), 1024, 661);
-            Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 604, 441);
+            Picture(window, Path.Combine(folder, $"utama-{name}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 704, 511);
         }
     }
 
@@ -63,13 +63,13 @@ static class Screenshots
 
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
-        [Page.Home] = new HomePage(() => { }, () => { }, Sample, () => { }),
+        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }), () => null),
         [Page.Light] = new LightPage(Sample, () => { }),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => []),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
         [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, Sample, "", "0.1.0"),
-    });
+    }, Sample, () => { });
 
     static void Pages(string folder)
     {
@@ -84,12 +84,12 @@ static class Screenshots
         {
             Sample.Change(p => p with { Light = light });
             window.Open(Page.Light);
-            Picture(window, Path.Combine(folder, $"lampu-{name}.png"), 1024, 661);
-            Picture(window, Path.Combine(folder, $"lampu-{name}-kecil.png"), 604, 441);
+            Picture(window, Path.Combine(folder, $"lampu-{name}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"lampu-{name}-kecil.png"), 704, 511);
         }
         Sample.Change(_ => new Profile());
         window.Open(Page.Control);
-        Picture(window, Path.Combine(folder, "kontrol-bawaan.png"), 1024, 661);
+        Picture(window, Path.Combine(folder, "kontrol-bawaan.png"), 1124, 731);
         Sample.Change(p => p with
         {
             Buttons = p.Buttons.With(PadInput.Cross, PadInput.L2).With(PadInput.Circle, null),
@@ -98,26 +98,26 @@ static class Screenshots
             Touchpad = new() { Layout = TouchLayout.Corners, Mouse = true },
             Gyro = new() { Mode = GyroMode.WhileL2 },
         });
-        var sections = ((ControlPage)window.PageOf(Page.Control)).Sections;
+        var control = (ControlPage)window.PageOf(Page.Control);
         for (var i = 0; i < 5; i++)
         {
-            sections.Open(i);
-            Picture(window, Path.Combine(folder, $"kontrol-{i}.png"), 1024, 661);
-            Picture(window, Path.Combine(folder, $"kontrol-{i}-kecil.png"), 604, 1000);
+            control.Open((ControlSection)i);
+            Picture(window, Path.Combine(folder, $"kontrol-{i}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"kontrol-{i}-kecil.png"), 704, 1000);
         }
         var check = ((ControlPage)window.PageOf(Page.Control)).Check;
         check.Use(Drift(0.6, 3), Drift(4.2, 3));
-        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 1024, 661);
+        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 1124, 731);
         check.Use(Drift(0.6, 2), Drift(4.2, 1));
-        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 2350);
+        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 704, 2350);
         Sample.Change(_ => new Profile { Output = OutputMode.Native });
-        sections.Open(1);
-        Picture(window, Path.Combine(folder, "kontrol-asli.png"), 1024, 661);
+        control.Open(ControlSection.Buttons);
+        Picture(window, Path.Combine(folder, "kontrol-asli.png"), 1124, 731);
         window.Open(Page.Light);
-        Picture(window, Path.Combine(folder, "lampu-asli.png"), 604, 800);
+        Picture(window, Path.Combine(folder, "lampu-asli.png"), 704, 800);
         Sample.Change(_ => new Profile());
         window.Open(Page.Profiles);
-        Picture(window, Path.Combine(folder, "profil-bawaan.png"), 1024, 661);
+        Picture(window, Path.Combine(folder, "profil-bawaan.png"), 1124, 731);
         foreach (var (name, game) in new[] { ("Tekken 7", "TekkenGame-Win64-Shipping"), ("Sekiro", "sekiro"), ("Desktop", null) })
         {
             Sample.Add(name);
@@ -125,13 +125,13 @@ static class Screenshots
         }
         Sample.Select(Sample.Set.Items[1].Id);
         Sample.Change(p => p with { Output = OutputMode.PlayStation });
-        Picture(window, Path.Combine(folder, "profil.png"), 1024, 661);
-        Picture(window, Path.Combine(folder, "profil-kecil.png"), 604, 661);
+        Picture(window, Path.Combine(folder, "profil.png"), 1124, 731);
+        Picture(window, Path.Combine(folder, "profil-kecil.png"), 704, 661);
         window.Open(Page.Settings);
-        Picture(window, Path.Combine(folder, "pengaturan.png"), 1024, 661);
-        Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);
+        Picture(window, Path.Combine(folder, "pengaturan.png"), 1124, 731);
+        Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 704, 511);
         ((SettingsPage)window.PageOf(Page.Settings)).Reset.Ask();
-        Picture(window, Path.Combine(folder, "pengaturan-reset.png"), 604, 1150);
+        Picture(window, Path.Combine(folder, "pengaturan-reset.png"), 704, 1150);
         var steps = new Dictionary<string, EngineStatus>
         {
             ["driver"] = Samples["driver"],
@@ -146,8 +146,8 @@ static class Screenshots
         {
             status = s;
             window.Open(Page.Setup);
-            Picture(window, Path.Combine(folder, $"setup-{name}.png"), 1024, 661);
-            Picture(window, Path.Combine(folder, $"setup-{name}-kecil.png"), 604, 441);
+            Picture(window, Path.Combine(folder, $"setup-{name}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"setup-{name}-kecil.png"), 704, 511);
         }
     }
 

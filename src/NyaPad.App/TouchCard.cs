@@ -8,6 +8,8 @@ namespace NyaPad.App;
 /// <summary>"Touchpad and motion" on the controls page: click areas, and moving the mouse by finger or by tilting.</summary>
 sealed class TouchCard
 {
+    public static string Name(TouchLayout layout) => Layouts.First(l => l.Layout == layout).Name;
+
     static (string Name, TouchLayout Layout)[] Layouts =>
         [(L.T("Whole pad", "Utuh"), TouchLayout.Whole), (L.T("Left and right", "Kiri dan kanan"), TouchLayout.LeftRight), (L.T("Four corners", "Empat sudut"), TouchLayout.Corners)];
     static (string Name, GyroMode Mode)[] Gyros =>
@@ -36,7 +38,7 @@ sealed class TouchCard
             var action = Ui.Pick(ZoneName(z, TouchLayout.Corners), Enum.GetValues<TouchAction>().Select(Name), i => Touch(t => With(t, z, (TouchAction)i)));
             var label = Ui.T("", 12, Theme.Muted);
             label.Margin = new Thickness(0, 0, 0, 4);
-            var frame = new Border { Child = Ui.Stack(label, action), Padding = new Thickness(12, 10, 12, 12), BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 6) };
+            var frame = new Border { Child = Ui.Stack(label, action), Padding = new Thickness(12, 10, 12, 12), BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 6, 6) };
             Grid.SetColumn(frame, z is TouchZone.TopRight or TouchZone.BottomRight ? 1 : 0);
             Grid.SetRow(frame, z is TouchZone.BottomLeft or TouchZone.BottomRight ? 1 : 0);
             pad.Children.Add(frame);

@@ -17,7 +17,9 @@ sealed class ProfilesPage : IPage
     readonly StackPanel strip = new() { Orientation = Orientation.Horizontal };
     readonly ScrollViewer scroll;
     readonly ContentControl editor = new() { Focusable = false };
+    readonly List<Card> cards = [];
     (ProfileSet Set, int Active)? shown;
+    (int Active, string? Game)? edited;
     bool deleting;
 
     public FrameworkElement View { get; }
@@ -48,8 +50,27 @@ sealed class ProfilesPage : IPage
         shown = now;
         if (other) deleting = false;
 
+        // Existing cards and the editor stay: replacing them would lose a click or the focus that is on them
+        if (!cards.Select(c => c.Id).SequenceEqual(profile.Set.Items.Select(i => i.Id))) MakeCards();
+        foreach (var (card, p) in cards.Zip(profile.Set.Items)) card.Show(p, p.Id == now.Id);
+        var editing = (now.Id, profile.Active.Game);
+        if (edited != editing) editor.Content = Editor(profile.Active);
+        edited = editing;
+        if (other) Motion.Enter(editor, 30);
+    }
+
+    public static string Game(ProfileEntry p) => p.Game != null ? p.Game + ".exe" : p.IsDefault ? L.T("All other games", "Semua game lain") : L.T("No game", "Tanpa game");
+
+    void MakeCards()
+    {
+        cards.Clear();
         strip.Children.Clear();
-        foreach (var p in profile.Set.Items) strip.Children.Add(Card(p));
+        foreach (var p in profile.Set.Items)
+        {
+            var card = new Card(p.Id, () => profile.Select(p.Id));
+            cards.Add(card);
+            strip.Children.Add(card.View);
+        }
         var add = Ui.Button(L.T("+  New profile", "+  Profil baru"), () =>
         {
             profile.Add(L.T("New profile", "Profil baru"));
@@ -57,28 +78,32 @@ sealed class ProfilesPage : IPage
         });
         (add.Width, add.VerticalAlignment) = (150, VerticalAlignment.Stretch);
         strip.Children.Add(add);
-
-        editor.Content = Editor(profile.Active);
-        if (other) Motion.Enter(editor, 30);
     }
 
-    Button Card(ProfileEntry p)
+    sealed class Card
     {
-        var active = p.Id == profile.Active.Id;
-        var name = Ui.T(p.Title, 15, bold: true);
-        (name.TextWrapping, name.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
-        var game = Ui.T(p.Game != null ? p.Game + ".exe" : p.IsDefault ? L.T("All other games", "Semua game lain") : L.T("No game", "Tanpa game"), 12.5, Theme.Muted, top: 4);
-        (game.TextWrapping, game.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
-        var b = Ui.Button("", () => profile.Select(p.Id));
-        var text = Ui.Stack(name, game,
-            Ui.T(OutputCard.Name(p.Profile.Output), 12.5, Theme.Muted, top: 2),
-            Ui.T(active ? L.T("In use", "Dipakai") : " ", 12.5, Theme.Accent, bold: true, top: 8));
-        text.Width = 146;
-        b.Content = text;
-        (b.Width, b.Margin) = (176, new Thickness(0, 0, 10, 0));
-        if (active) b.BorderBrush = Theme.Accent;
-        AutomationProperties.SetName(b, p.Title);
-        return b;
+        readonly TextBlock name = Ui.T("", 15, bold: true), game = Ui.T("", 12.5, Theme.Muted, top: 4), mode = Ui.T("", 12.5, Theme.Muted, top: 2), use = Ui.T("", 12.5, Theme.Accent, bold: true, top: 8);
+
+        public int Id { get; }
+        public Button View { get; }
+
+        public Card(int id, Action select)
+        {
+            Id = id;
+            foreach (var t in (TextBlock[])[name, game]) (t.TextWrapping, t.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
+            View = Ui.Button("", select);
+            var text = Ui.Stack(name, game, mode, use);
+            text.Width = 146;
+            (View.Content, View.Width, View.Margin) = (text, 176, new Thickness(0, 0, 10, 0));
+        }
+
+        public void Show(ProfileEntry p, bool active)
+        {
+            (name.Text, game.Text, mode.Text) = (p.Title, Game(p), OutputCard.Name(p.Profile.Output));
+            use.Text = active ? L.T("In use", "Dipakai") : " ";
+            View.BorderBrush = active ? Theme.Accent : Theme.CardBorder;
+            AutomationProperties.SetName(View, p.Title);
+        }
     }
 
     FrameworkElement Editor(ProfileEntry p)
@@ -92,7 +117,11 @@ sealed class ProfilesPage : IPage
 
         var name = new TextBox { Text = p.Name, MaxLength = 40 };
         AutomationProperties.SetName(name, L.T("Name", "Nama"));
-        name.LostKeyboardFocus += (_, _) => profile.Rename(p.Id, name.Text);
+        name.LostKeyboardFocus += (_, _) =>
+        {
+            profile.Rename(p.Id, name.Text);
+            if (profile.Set.Find(p.Id) is { } saved) name.Text = saved.Name; // an empty name is not used
+        };
         name.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) profile.Rename(p.Id, name.Text);
@@ -102,7 +131,7 @@ sealed class ProfilesPage : IPage
             Ui.T(L.T("This profile", "Profil ini"), 15, bold: true),
             Ui.Row(L.T("Name", "Nama"), name),
             Ui.Row("Game", GamePicker(p)),
-            Ui.T(L.T("Switches on when the game starts and off when it closes. Pick the game itself, not its launcher. If the mode changes too, some games need to be reopened.", "Aktif saat game dibuka dan kembali saat ditutup. Pilih gamenya, bukan launchernya. Kalau modenya ikut berganti, sebagian game perlu dibuka ulang."), 12.5, Theme.Muted, top: 4));
+            Ui.T(L.T("Switches on when the game starts and off when it closes. Pick the game itself, not its launcher. If the mode changes too, some games need to be reopened; do that within a minute.", "Aktif saat game dibuka dan kembali saat ditutup. Pilih gamenya, bukan launchernya. Kalau modenya ikut berganti, sebagian game perlu dibuka ulang; lakukan dalam satu menit."), 12.5, Theme.Muted, top: 4));
         if (deleting)
             body.Children.Add(Ui.T(L.T($"Delete \"{p.Name}\"? This can't be undone.", $"Hapus \"{p.Name}\"? Ini tidak bisa dibatalkan."), fg: Theme.Warn, top: 10));
         body.Children.Add(deleting

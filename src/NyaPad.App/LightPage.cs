@@ -13,25 +13,26 @@ sealed class LightPage : IPage
         (L.T("Nya pink", "Pink Nya"), new(0xFF, 0x5F, 0xA2)), (L.T("Red", "Merah"), new(255, 0, 0)), (L.T("Orange", "Oranye"), new(255, 90, 0)), (L.T("Yellow", "Kuning"), new(255, 190, 0)),
         (L.T("Green", "Hijau"), new(0, 255, 0)), (L.T("Light blue", "Biru muda"), new(0, 190, 255)), (L.T("Purple", "Ungu"), new(140, 0, 255)), (L.T("White", "Putih"), new(255, 255, 255)),
     ];
+    public static string Name(LightMode mode) => Modes.First(m => m.Mode == mode).Name;
+
     static (string Name, LightMode Mode)[] Modes =>
         [(L.T("Solid", "Tetap"), LightMode.Solid), (L.T("Breathing", "Berdenyut"), LightMode.Breathing), (L.T("Rainbow", "Pelangi"), LightMode.Rainbow)];
 
     readonly ProfileKeeper profile;
-    readonly PadView pad = new() { MaxHeight = 190, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly PadView pad = new() { MaxHeight = 260, HorizontalAlignment = HorizontalAlignment.Center };
     readonly Slider hue = Ui.Bar(L.T("Color", "Warna"), 360, 5), saturation = Ui.Bar(L.T("Saturation", "Kepekatan"), 100, 5), brightness = Ui.Bar(L.T("Brightness", "Kecerahan"), 100, 5);
     readonly TextBlock brightnessText = Ui.T("", fg: Theme.Muted);
     readonly RadioButton[] presets, modes;
     readonly CheckBox lowBattery;
     readonly Border settings;
-    readonly ProfileChip chip;
-    readonly Border notUsed = Ui.Card(Ui.T(L.T("Games control the light in Original mode. Choose Xbox or PlayStation under Controls to use these settings.", "Di mode Asli, lampunya diatur oleh game. Pilih Xbox atau PlayStation di Kontrol supaya pengaturan ini berlaku.")), Theme.WarnSoft, Theme.Warn);
+    readonly Border notUsed = Ui.Card(Ui.T(L.T("Games control the light in Original mode. Choose Xbox or PlayStation under Mode to use these settings.", "Di mode Asli, lampunya diatur oleh game. Pilih Xbox atau PlayStation di Mode supaya pengaturan ini berlaku.")), Theme.WarnSoft, Theme.Warn);
     readonly Stopwatch clock = Stopwatch.StartNew();
     LightSettings? shown;
     bool filling;
 
     public FrameworkElement View { get; }
 
-    public LightPage(ProfileKeeper profile, Action openProfiles)
+    public LightPage(ProfileKeeper profile, Action back)
     {
         this.profile = profile;
         presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
@@ -59,13 +60,11 @@ sealed class LightPage : IPage
                 Ui.Row(L.T("Saturation", "Kepekatan"), saturation),
                 Ui.Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
                 lowBattery));
-        chip = new ProfileChip(L.T("Light", "Lampu"), profile, openProfiles);
-        View = Ui.Stack(chip.View, notUsed, new Columns(Ui.Card(pad), settings));
+        View = Ui.Stack(Ui.Head(L.T("Light", "Lampu"), back), notUsed, new Columns(Ui.Card(pad), settings));
     }
 
     public void Show(EngineStatus s)
     {
-        chip.Show();
         var native = profile.Current.Output == OutputMode.Native;
         settings.Enable(!native);
         notUsed.Show(native);

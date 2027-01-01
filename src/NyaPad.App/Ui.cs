@@ -49,7 +49,7 @@ static class Ui
         Background = background ?? Theme.Card,
         BorderBrush = border ?? Theme.CardBorder,
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(10),
+        CornerRadius = new CornerRadius(22),
         Padding = new Thickness(20, 16, 20, 16),
         Margin = new Thickness(0, 0, 0, 14),
         Child = child,
@@ -161,4 +161,27 @@ static class Ui
 
     /// <summary>Dims what does not apply now.</summary>
     public static void Enable(this FrameworkElement e, bool on) => (e.IsEnabled, e.Opacity) = (on, on ? 1 : 0.45);
+
+    /// <summary>A round button with only a symbol.</summary>
+    public static Button Icon(string glyph, string name, Action click)
+    {
+        var b = new Button { Content = Glyph(glyph, 14), Style = (Style)Application.Current.FindResource("IconButton"), ToolTip = name, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => click();
+        return Motion.Press(b);
+    }
+
+    /// <summary>A title with a way back to the page before it.</summary>
+    public static StackPanel Head(string title, Action back)
+    {
+        var button = Icon("\uE72B", L.T("Back", "Kembali"), back);
+        button.Background = Theme.Card;
+        button.Margin = new Thickness(0, 0, 12, 0);
+        var text = Title(title);
+        (text.Margin, text.VerticalAlignment) = (default, VerticalAlignment.Center);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        row.Children.Add(button);
+        row.Children.Add(text);
+        return row;
+    }
 }

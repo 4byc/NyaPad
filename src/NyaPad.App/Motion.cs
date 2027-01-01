@@ -15,20 +15,20 @@ static class Motion
     static bool On => Allowed && SystemParameters.ClientAreaAnimation;
 
     /// <summary>Fades in from a little to the side or below.</summary>
-    public static void Enter(UIElement e, double fromX, double fromY = 0)
+    public static void Enter(UIElement e, double fromX, double fromY = 0, int delayMs = 0)
     {
         if (!On) return;
         var move = new TranslateTransform();
         e.RenderTransform = move;
-        move.BeginAnimation(TranslateTransform.XProperty, Animation(fromX, 0, 220));
-        move.BeginAnimation(TranslateTransform.YProperty, Animation(fromY, 0, 220));
-        Fade(e);
+        move.BeginAnimation(TranslateTransform.XProperty, Animation(fromX, 0, 260, delayMs));
+        move.BeginAnimation(TranslateTransform.YProperty, Animation(fromY, 0, 260, delayMs));
+        Fade(e, delayMs);
     }
 
     /// <summary>Fades in to the opacity the element already has.</summary>
-    public static void Fade(UIElement e)
+    public static void Fade(UIElement e, int delayMs = 0)
     {
-        if (On) e.BeginAnimation(UIElement.OpacityProperty, Animation(0, null, 180));
+        if (On) e.BeginAnimation(UIElement.OpacityProperty, Animation(0, (double)e.GetAnimationBaseValue(UIElement.OpacityProperty), 200, delayMs));
     }
 
     /// <summary>A small jump, for Nya.</summary>
@@ -61,8 +61,17 @@ static class Motion
         return e;
     }
 
-    static DoubleAnimation Animation(double from, double? to, int ms) =>
-        new() { From = from, To = to, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = Ease, FillBehavior = FillBehavior.Stop };
+    // Stays at the first value during the delay; without that the element would show up and vanish again
+    static DoubleAnimationUsingKeyFrames Animation(double from, double to, int ms, int delayMs) => new()
+    {
+        KeyFrames =
+        {
+            new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)),
+            new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs))),
+            new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(delayMs + ms)), Ease),
+        },
+        FillBehavior = FillBehavior.Stop,
+    };
 
     static IEasingFunction Frozen(EasingFunctionBase ease)
     {

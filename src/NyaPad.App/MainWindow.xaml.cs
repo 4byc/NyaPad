@@ -14,15 +14,19 @@ partial class MainWindow : Window
     Dictionary<Page, IPage> pages = [];
     readonly Dictionary<Page, Button> nav = [];
     readonly DispatcherTimer timer;
+    readonly ProfileKeeper profile;
+    readonly Action openSetup;
+    ProfileBar bar = null!;
+    Button size = null!;
     Page current;
 
     /// <summary>Set before closing for real. Otherwise closing only hides the window.</summary>
     public bool Exiting { get; set; }
     public event Action? HiddenToTray;
 
-    internal MainWindow(Func<EngineStatus> status, Dictionary<Page, IPage> pages)
+    internal MainWindow(Func<EngineStatus> status, Dictionary<Page, IPage> pages, ProfileKeeper profile, Action openSetup)
     {
-        this.status = status;
+        (this.status, this.profile, this.openSetup) = (status, profile, openSetup);
         InitializeComponent();
         Brand.Children.Add(NyaView.Face(Mood.Happy, 30));
         var name = Ui.T("NyaPad", 16, bold: true);
@@ -35,7 +39,11 @@ partial class MainWindow : Window
         timer.Stop();
         // Nothing is drawn while nobody can see it
         IsVisibleChanged += (_, _) => RunTimer();
-        StateChanged += (_, _) => RunTimer();
+        StateChanged += (_, _) =>
+        {
+            RunTimer();
+            FitFrame();
+        };
         SetPages(pages, Page.Home);
     }
 
@@ -48,9 +56,11 @@ partial class MainWindow : Window
         NavBottom.Children.Clear();
         AddNav(Nav, Page.Home, "\uE7FC", L.T("Home", "Utama"));
         AddNav(Nav, Page.Profiles, "\uE8FD", L.T("Profiles", "Profil"));
-        AddNav(Nav, Page.Light, "\uEA80", L.T("Light", "Lampu"));
-        AddNav(Nav, Page.Control, "\uE9E9", L.T("Controls", "Kontrol"));
+        AddNav(NavBottom, Page.Setup, "\uE90F", "Setup", openSetup);
         AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
+        bar = new ProfileBar(profile, () => Open(Page.Profiles));
+        Bar.Content = bar.View;
+        SetWindowButtons();
         Open(open);
     }
 
@@ -59,18 +69,52 @@ partial class MainWindow : Window
         var changed = page != current;
         current = page;
         PageHost.Content = pages[page].View;
-        foreach (var (p, button) in nav) button.Background = p == page ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
-        if (changed) Motion.Enter(PageHost, 0, 16);
+        // Light and controls are opened from the home page, so they belong to it
+        var place = page is Page.Light or Page.Control ? Page.Home : page;
+        foreach (var (p, button) in nav) button.Background = p == place ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
+        Bar.Show(page != Page.Setup);
+        if (changed) pages[page].Enter();
         Refresh();
     }
 
     internal IPage PageOf(Page page) => pages[page];
 
-    public void Refresh() => pages[current].Show(status());
+    public void Refresh()
+    {
+        pages[current].Show(status());
+        bar.Show();
+    }
 
     void RunTimer() => timer.IsEnabled = IsVisible && WindowState != WindowState.Minimized;
 
-    void AddNav(Panel host, Page page, string glyph, string text)
+    void SetWindowButtons()
+    {
+        WindowButtons.Children.Clear();
+        size = Ui.Icon("", "", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        WindowButtons.Children.Add(Ui.Icon("\uE921", L.T("Minimize", "Kecilkan"), () => WindowState = WindowState.Minimized));
+        WindowButtons.Children.Add(size);
+        WindowButtons.Children.Add(Ui.Icon("\uE8BB", L.T("Close", "Tutup"), Close));
+        foreach (Button b in WindowButtons.Children)
+        {
+            ((TextBlock)b.Content).FontSize = 11;
+            b.Focusable = false;
+            System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(b, true);
+        }
+        FitFrame();
+    }
+
+    void FitFrame()
+    {
+        var full = WindowState == WindowState.Maximized;
+        // Windows places a maximized window a little outside the screen on every side
+        Root.Margin = full ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + 4) : default;
+        ((TextBlock)size.Content).Text = full ? "\uE923" : "\uE922";
+        var name = full ? L.T("Restore size", "Kembalikan ukuran") : L.T("Maximize", "Besarkan");
+        size.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(size, name);
+    }
+
+    void AddNav(Panel host, Page page, string glyph, string text, Action? open = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Ui.Glyph(glyph));
@@ -79,7 +123,7 @@ partial class MainWindow : Window
         row.Children.Add(label);
         var button = Motion.Press(new Button { Content = row, Style = (Style)FindResource("NavItem") });
         System.Windows.Automation.AutomationProperties.SetName(button, text);
-        button.Click += (_, _) => Open(page);
+        button.Click += (_, _) => (open ?? (() => Open(page)))();
         nav[page] = button;
         host.Children.Add(button);
     }

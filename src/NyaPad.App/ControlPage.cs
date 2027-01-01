@@ -5,6 +5,9 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
+/// <summary>The parts of the controls page, in the order they are shown.</summary>
+enum ControlSection { General, Buttons, Touchpad, Sticks, Check }
+
 sealed class ControlPage : IPage
 {
     sealed record Row(PadInput From, Border Frame, TextBlock Label, ComboBox Target);
@@ -22,15 +25,14 @@ sealed class ControlPage : IPage
     readonly FrameworkElement[] unused; // cards that do nothing in the original mode
     public CheckCard Check => check;
     readonly Tabs tabs;
-    public Tabs Sections => tabs;
-    readonly ProfileChip chip;
-    readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under General to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Umum supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
+    public void Open(ControlSection section) => tabs.Open((int)section);
+    readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under Mode to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Mode supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
     Profile? shown;
     bool filling;
 
     public FrameworkElement View { get; }
 
-    public ControlPage(ProfileKeeper profile, Action testRumble, Action openProfiles)
+    public ControlPage(ProfileKeeper profile, Action testRumble, Action back)
     {
         this.profile = profile;
         foreach (var from in ButtonMap.Inputs) rows.Add(MakeRow(from));
@@ -62,19 +64,17 @@ sealed class ControlPage : IPage
         unused = [buttons, shake, touch.View, sticks];
 
         tabs = new Tabs("control",
-            (L.T("General", "Umum"), new Columns(output.View, shake)),
+            ("Mode", new Columns(output.View, shake)),
             (L.T("Buttons", "Tombol"), buttons),
             (L.T("Touchpad and motion", "Touchpad dan gerak"), touch.View),
             (L.T("Sticks", "Stik"), sticks),
             (L.T("Check", "Cek"), check.View));
-        chip = new ProfileChip(L.T("Controls", "Kontrol"), profile, openProfiles);
-        View = Ui.Stack(chip.View, tabs.Bar, notUsed, tabs.Content);
+        View = Ui.Stack(Ui.Head(L.T("Controls", "Kontrol"), back), tabs.Bar, notUsed, tabs.Content);
     }
 
     public void Show(EngineStatus s)
     {
         var p = profile.Current;
-        chip.Show();
         notUsed.Show(p.Output == OutputMode.Native && tabs.Current is >= 1 and <= 3);
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;

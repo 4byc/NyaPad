@@ -24,6 +24,7 @@ partial class App : Application
     MainWindow? window;
     ProfileKeeper? profile;
     AppSettings settings = new();
+    Action openSetup = () => { }; // of the current pages; they are built again when the language changes
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -79,22 +80,30 @@ partial class App : Application
         if (store.Problem != null) log.Write(store.Problem);
         new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
-        window = new MainWindow(() => engine.Status, Pages());
+        window = new MainWindow(() => engine.Status, Pages(), profile, () => openSetup());
 
         Dictionary<Page, IPage> Pages()
         {
             var setup = new SetupPage(engine.Start, FinishSetup);
+            var control = new ControlPage(profile, engine.TestRumble, GoHome);
+            openSetup = OpenSetup;
             return new()
             {
-                [Page.Home] = new HomePage(engine.Start, OpenSetup, profile, OpenProfiles, store.Problem),
-                [Page.Light] = new LightPage(profile, OpenProfiles),
-                [Page.Profiles] = new ProfilesPage(profile, () => window!.Open(Page.Control), OpenPrograms),
-                [Page.Control] = new ControlPage(profile, engine.TestRumble, OpenProfiles),
+                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => window!.Open(Page.Light), OpenControl), () => store.Problem),
+                [Page.Light] = new LightPage(profile, GoHome),
+                [Page.Profiles] = new ProfilesPage(profile, GoHome, OpenPrograms),
+                [Page.Control] = control,
                 [Page.Setup] = setup,
                 [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, SetLanguage, profile, Data, version),
             };
 
-            void OpenProfiles() => window!.Open(Page.Profiles);
+            void GoHome() => window!.Open(Page.Home);
+
+            void OpenControl(ControlSection section)
+            {
+                control.Open(section);
+                window!.Open(Page.Control);
+            }
 
             void OpenSetup()
             {
@@ -119,11 +128,12 @@ partial class App : Application
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
 
         var looking = false;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (_, _) =>
         {
-            if (looking || profile.Set.Items.All(i => i.Game == null)) return;
+            if (looking || !profile.Following && profile.Set.Items.All(i => i.Game == null)) return;
             looking = true;
-            try { profile.Follow(await Task.Run(() => ProcessNames().ToArray())); }
+            try { profile.Follow(await Task.Run(() => ProcessNames().ToArray()), clock.Elapsed); }
             catch (InvalidOperationException) { } // a program closed while it was being read; the next look is soon
             finally { looking = false; }
         }, Dispatcher).Start();
