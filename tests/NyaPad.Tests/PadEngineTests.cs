@@ -15,6 +15,7 @@ public sealed class PadEngineTests : IDisposable
     string? damagedLedger;
     bool failHide, failUnhide;
     readonly FakeMouse mouse = new();
+    volatile FakePad? virtualPad;
     readonly ConcurrentQueue<XboxState> submitted = new();
     readonly ConcurrentQueue<string> messages = new();
     int builds;
@@ -26,7 +27,7 @@ public sealed class PadEngineTests : IDisposable
         {
             builds++;
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
-            return new EngineParts(_ => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
+            return new EngineParts(_ => new FakePad(submitted, p => virtualPad = p), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log), mouse);
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
         new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30)));
     }
@@ -390,6 +391,28 @@ public sealed class PadEngineTests : IDisposable
         Wait(s => s is { Output: OutputMode.Xbox, Problem: null });
     }
 
+    [Fact]
+    public void Rumble_stops_when_the_mode_changes()
+    {
+        StartWithPad();
+        virtualPad!.Shake(200, 100);
+        Wait(_ => source.Rumbles.LastOrDefault() == (200, 100));
+        engine.Profile = new Profile { Output = OutputMode.PlayStation };
+        Wait(_ => source.Rumbles.Last() == (0, 0));
+    }
+
+    [Fact]
+    public void Running_rumble_follows_a_new_strength()
+    {
+        StartWithPad();
+        virtualPad!.Shake(200, 100);
+        Wait(_ => source.Rumbles.LastOrDefault() == (200, 100));
+        engine.Profile = new Profile { Rumble = 50 };
+        Wait(_ => source.Rumbles.Last() == (100, 50));
+        engine.Profile = new Profile { Rumble = 0 };
+        Wait(_ => source.Rumbles.Last() == (0, 0));
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -417,9 +440,16 @@ public sealed class PadEngineTests : IDisposable
         public void Dispose() => log.Enqueue("source gone");
     }
 
-    sealed class FakePad(ConcurrentQueue<XboxState> submitted) : IVirtualPad
+    sealed class FakePad : IVirtualPad
     {
-        public event Action<byte, byte>? Rumble { add { } remove { } }
+        readonly ConcurrentQueue<XboxState> submitted;
+        public FakePad(ConcurrentQueue<XboxState> submitted, Action<FakePad> made)
+        {
+            this.submitted = submitted;
+            made(this);
+        }
+        public event Action<byte, byte>? Rumble;
+        public void Shake(byte large, byte small) => Rumble?.Invoke(large, small);
         public void Submit(in PadState state) => submitted.Enqueue(XboxMapper.Map(state));
         public void Dispose() { }
     }

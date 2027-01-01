@@ -171,6 +171,18 @@ public class PadSessionTests
     }
 
     [Fact]
+    public void Rumble_from_before_a_mode_change_is_dropped()
+    {
+        var got = 0;
+        session.RumbleRequested += (_, _, _) => got++;
+        session.OnConnected(A);
+        pads[0].RaiseRumble(200, 10);
+        session.SetMode(OutputMode.Native);
+        session.Tick(TimeSpan.Zero);
+        Assert.Equal(0, got);
+    }
+
+    [Fact]
     public void Rumble_without_active_pad_is_dropped()
     {
         var got = 0;

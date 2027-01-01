@@ -101,10 +101,18 @@ public sealed class PadEngine(
         var charging = false;
         var nextLight = TimeSpan.Zero;
 
+        (uint Pad, byte Large, byte Small)? asked = null; // what the game wants now, before the strength setting
         void Rumble(uint id, byte large, byte small)
         {
             var p = profile;
             source.Rumble(id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
+        }
+
+        void RumbleAsAsked()
+        {
+            if (session.ActiveId is not { } id || session.Mode == OutputMode.Native) return;
+            var (large, small) = asked is { } a && a.Pad == id ? (a.Large, a.Small) : ((byte)0, (byte)0);
+            Rumble(id, large, small);
         }
 
         void ShowLight()
@@ -147,6 +155,9 @@ public sealed class PadEngine(
 
         void ChangeMode(OutputMode next)
         {
+            // The game loses its controller, so its "stop" would never arrive
+            asked = null;
+            if (session.ActiveId is { } shaking) source.Rumble(shaking, 0, 0);
             try
             {
                 if (next == OutputMode.Native)
@@ -154,11 +165,7 @@ public sealed class PadEngine(
                     // Nothing of ours may stay on in the controller or the mouse
                     mouse.Hold(MouseButtons.None);
                     mouse.Touch(default, profile.Touchpad);
-                    if (session.ActiveId is { } id)
-                    {
-                        source.Rumble(id, 0, 0);
-                        source.SetMotion(id, false);
-                    }
+                    if (session.ActiveId is { } id) source.SetMotion(id, false);
                     sentMotion = null;
                     sentLight = null;
                 }
@@ -245,7 +252,11 @@ public sealed class PadEngine(
         {
             if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
         };
-        session.RumbleRequested += Rumble;
+        session.RumbleRequested += (id, large, small) =>
+        {
+            asked = (id, large, small);
+            Rumble(id, large, small);
+        };
 
         status = status with { State = EngineState.Running, Problem = lasting, Output = session.Mode };
         log?.Invoke($"Engine running, {parts.Restored} controller(s) restored from the last session");
@@ -265,8 +276,10 @@ public sealed class PadEngine(
             if (!ReferenceEquals(applied, profile))
             {
                 // A button held during the change must not stay pressed in the game
+                var strength = applied.Rumble;
                 applied = profile;
                 if (applied.Output != session.Mode) ChangeMode(applied.Output);
+                if (applied.Rumble != strength && asked != null) RumbleAsAsked();
                 if (session.ActiveId is { } held) Send(held, status.Input);
                 ShowMotion();
             }
@@ -282,7 +295,7 @@ public sealed class PadEngine(
             if (testEnds <= clock.Elapsed)
             {
                 testEnds = null;
-                if (session.ActiveId is { } shaken && session.Mode != OutputMode.Native) Rumble(shaken, 0, 0);
+                RumbleAsAsked();
             }
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };

@@ -136,5 +136,6 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
         virtualPad.Rumble -= QueueRumble;
         virtualPad.Dispose();
         virtualPad = null;
+        Interlocked.Exchange(ref pendingRumble, NoRumble); // its game is gone
     }
 }

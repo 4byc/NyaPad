@@ -257,4 +257,106 @@ public sealed class ProfileKeeperTests : IDisposable
         Assert.Equal(count, keeper.Set.Items.Count);
         Assert.Equal((true, Profile.Default), (keeper.Active.IsDefault, keeper.Current));
     }
+
+    [Fact]
+    public void Locked_file_is_read_again_and_never_overwritten()
+    {
+        LoadGames();
+        using (File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            keeper.Load();
+            keeper.Change(Dimmer);
+            keeper.Flush();
+            Assert.Single(keeper.Set.Items);
+        }
+        keeper.Flush();
+        Assert.Equal(3, keeper.Set.Items.Count);
+        Assert.Equal(100, Bright);
+        keeper.Flush();
+        Assert.Equal(3, Store.Load().Items.Count);
+    }
+
+    [Fact]
+    public void Locked_old_file_is_read_again_too()
+    {
+        new ProfileStore(OldPath).Save(Dimmer(Profile.Default));
+        using (File.Open(OldPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            keeper.Load();
+            keeper.Change(p => p with { Rumble = 1 });
+            keeper.Flush();
+            Assert.False(File.Exists(FilePath));
+        }
+        keeper.Flush();
+        Assert.Equal(90, keeper.Current.Light.Brightness);
+    }
+
+    static TimeSpan At(int seconds) => TimeSpan.FromSeconds(seconds);
+
+    void PlayStationForTekken()
+    {
+        LoadGames();
+        keeper.Select(1);
+        keeper.Change(p => p with { Output = OutputMode.PlayStation });
+        keeper.Select(0);
+    }
+
+    [Fact]
+    public void Another_mode_waits_a_minute_so_the_game_can_be_reopened()
+    {
+        PlayStationForTekken();
+        keeper.Follow(["TekkenGame"], At(0));
+        keeper.Follow([], At(10));
+        keeper.Follow([], At(69));
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow(["TekkenGame"], At(69));
+        keeper.Follow([], At(100)); // the minute starts again
+        keeper.Follow([], At(159));
+        Assert.Equal(1, keeper.Active.Id);
+        Assert.True(keeper.Following);
+        keeper.Follow([], At(160));
+        Assert.Equal(0, keeper.Active.Id);
+        Assert.False(keeper.Following);
+    }
+
+    [Fact]
+    public void Another_game_or_a_choice_does_not_wait()
+    {
+        PlayStationForTekken();
+        keeper.Follow(["TekkenGame"], At(0));
+        keeper.Follow([], At(10));
+        keeper.Follow(["sekiro"], At(12));
+        Assert.Equal(2, keeper.Active.Id);
+        keeper.Follow([], At(14));
+        Assert.Equal(0, keeper.Active.Id);
+
+        keeper.Follow(["TekkenGame"], At(20));
+        keeper.Follow([], At(22));
+        keeper.Select(2);
+        keeper.Follow([], At(24));
+        Assert.Equal(2, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Clicking_the_profile_in_use_changes_nothing()
+    {
+        LoadGames();
+        keeper.Select(2);
+        keeper.Follow(["TekkenGame"]);
+        keeper.Select(1);
+        keeper.Follow([]);
+        Assert.Equal(2, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Following_goes_on_until_the_removed_game_is_let_go()
+    {
+        LoadGames();
+        keeper.Follow(["TekkenGame"]);
+        keeper.SetGame(1, null);
+        Assert.True(keeper.Following);
+        keeper.Follow(["TekkenGame"]);
+        Assert.False(keeper.Following);
+        Assert.Equal(0, keeper.Active.Id);
+    }
 }

@@ -4,7 +4,10 @@ namespace NyaPad.Core;
 public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, Action<string> log)
 {
     bool failing;
+    static readonly TimeSpan ReopenTime = TimeSpan.FromSeconds(60);
+
     int? followed; // the profile whose game is running
+    TimeSpan? closedAt; // when that game closed, while its profile waits for it to be opened again
 
     public ProfileSet Set { get; private set; } = ProfileSet.From(Profile.Default);
     public ProfileEntry Active { get; private set; } = ProfileSet.From(Profile.Default).Items[0];
@@ -29,6 +32,8 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     public void Select(int id)
     {
         if (Set.Find(id) == null) return;
+        if (closedAt != null) (followed, closedAt) = (null, null); // the game is gone, so this choice stays
+        else if (Active.Id == id) return; // nothing was chosen, also when a game brought this profile
         if (Set.Selected != id) Edit(Set with { Selected = id });
         if (Active.Id != id) Activate(id);
     }
@@ -61,20 +66,35 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     {
         if (id == ProfileEntry.DefaultId || Set.Find(id) == null) return;
         Edit(new ProfileSet(Set.Selected == id ? ProfileEntry.DefaultId : Set.Selected, [.. Set.Items.Where(i => i.Id != id)]));
-        if (followed == id) followed = null;
+        if (followed == id) (followed, closedAt) = (null, null);
         if (Active.Id == id) Activate(Set.Selected);
     }
 
-    /// <summary>Switches to a game's profile when it starts, and back when it closes.</summary>
+    /// <summary>A game's profile is active because of that game, so <see cref="Follow"/> must go on.</summary>
+    public bool Following => followed != null;
+
+    /// <summary>Switches to a game's profile when it starts, and back when it closes. When that changes the mode, it waits a minute:
+    /// a game that only looks for controllers at its start must find the same one when it is opened again.</summary>
     /// <param name="running">The names of all running processes.</param>
-    public void Follow(IEnumerable<string> running)
+    /// <param name="now">From any clock that only goes forward.</param>
+    public void Follow(IEnumerable<string> running, TimeSpan now = default)
     {
         var names = running.ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Runs(ProfileEntry? i) => i?.Game != null && names.Contains(i.Game);
 
-        if (followed is { } id && Runs(Set.Find(id))) return;
+        if (followed is { } id && Runs(Set.Find(id)))
+        {
+            closedAt = null;
+            return;
+        }
         var next = Set.Items.FirstOrDefault(Runs);
         if (next == null && followed == null) return;
+        if (next == null && Active.Id == followed && Active.Game != null && Set.Find(Set.Selected == followed ? ProfileEntry.DefaultId : Set.Selected)!.Profile.Output != Current.Output)
+        {
+            closedAt ??= now;
+            if (now - closedAt < ReopenTime) return;
+        }
+        closedAt = null;
         // A game's profile chosen by hand, for example to edit it, is not one to return to
         if (followed != null && Set.Selected == followed) Edit(Set with { Selected = ProfileEntry.DefaultId });
         followed = next?.Id;
@@ -101,9 +121,18 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
         apply(Current);
     }
 
-    /// <summary>A save that fails stays unsaved, so the next flush tries again.</summary>
+    /// <summary>A save that fails stays unsaved, so the next flush tries again. A file that could not be read is read again first.</summary>
     public void Flush()
     {
+        if (store.Unread)
+        {
+            var set = store.Load();
+            if (store.Unread) return;
+            log("Settings read");
+            (Set, Unsaved, followed, closedAt) = (set, false, null, null);
+            Activate(Set.Selected);
+            return;
+        }
         if (!Unsaved) return;
         try
         {
