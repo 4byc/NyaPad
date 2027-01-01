@@ -69,7 +69,7 @@ sealed class HomePage : IPage
         tiles.Add(light = new Tile(L.T("Light", "Lampu"), lightPicture, links.Light));
         tiles.Add(mode = new Tile("Mode", faces, () => links.Control(ControlSection.General)));
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
-        tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), new Viewbox { Child = bothSticks, StretchDirection = StretchDirection.DownOnly }, () => links.Control(ControlSection.Sticks)));
+        tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), new Viewbox { Child = bothSticks }, () => links.Control(ControlSection.Sticks)));
         tiles.Add(touchpad = new Tile(L.T("Touchpad and motion", "Touchpad dan gerak"), touch, () => links.Control(ControlSection.Touchpad)), isWide: true);
         View = Ui.Stack(header, noticeCard, tiles);
     }
