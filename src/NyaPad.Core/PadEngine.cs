@@ -84,6 +84,8 @@ public sealed class PadEngine(
         var clock = Stopwatch.StartNew();
         var delay = new LatencyMeter(); // of the active controller, for the window
         var total = new LatencyMeter(); // for the log
+        var (rounds, polls, lights) = (new LatencyMeter(), new LatencyMeter(), new LatencyMeter()); // for the log
+        var roundStart = TimeSpan.Zero;
         uint? measured = null;
         var firstState = false;
         var nextDelay = TimeSpan.Zero;
@@ -255,7 +257,11 @@ public sealed class PadEngine(
         TimeSpan? testEnds = null;
         void Step()
         {
+            var now = clock.Elapsed;
+            if (roundStart != TimeSpan.Zero) rounds.Add((now - roundStart).TotalMilliseconds);
+            roundStart = now;
             source.Poll();
+            polls.Add((clock.Elapsed - now).TotalMilliseconds);
             if (!ReferenceEquals(applied, profile))
             {
                 // A button held during the change must not stay pressed in the game
@@ -281,7 +287,12 @@ public sealed class PadEngine(
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 
-            if (clock.Elapsed >= nextLight) ShowLight();
+            if (clock.Elapsed >= nextLight)
+            {
+                var before = clock.Elapsed;
+                ShowLight();
+                lights.Add((clock.Elapsed - before).TotalMilliseconds);
+            }
 
             if (clock.Elapsed >= nextDelay)
             {
@@ -326,5 +337,6 @@ public sealed class PadEngine(
             mouse.Hold(MouseButtons.None);
         }
         log?.Invoke($"Engine stopped after {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} inputs, average {total.AverageMs:0.000} ms, maximum {total.MaxMs:0.00} ms");
+        log?.Invoke($"Time between reads: average {rounds.AverageMs:0.00} ms, maximum {rounds.MaxMs:0.0} ms. Longest read {polls.MaxMs:0.0} ms, longest light change {lights.MaxMs:0.0} ms");
     }
 }
