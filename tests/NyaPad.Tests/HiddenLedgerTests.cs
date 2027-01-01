@@ -9,7 +9,12 @@ public sealed class HiddenLedgerTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public void Missing_file_is_empty() => Assert.Empty(new HiddenLedger(FilePath).Load());
+    public void Missing_file_is_empty()
+    {
+        var ledger = new HiddenLedger(FilePath);
+        Assert.Empty(ledger.Load());
+        Assert.Null(ledger.DamagedCopy);
+    }
 
     [Fact]
     public void Added_id_survives_a_restart()
@@ -49,6 +54,7 @@ public sealed class HiddenLedgerTests : IDisposable
         var ledger = new HiddenLedger(FilePath);
         Assert.Empty(ledger.Load());
         Assert.Equal(content, File.ReadAllText(FilePath + ".bad"));
+        Assert.Equal(FilePath + ".bad", ledger.DamagedCopy);
         ledger.Add("A");
         Assert.Equal(["A"], ledger.Load());
     }

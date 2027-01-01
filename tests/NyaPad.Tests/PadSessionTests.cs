@@ -149,6 +149,15 @@ public class PadSessionTests
     }
 
     [Fact]
+    public void Dispose_unhides_even_when_the_virtual_pad_fails()
+    {
+        session.OnConnected(A);
+        pads[0].FailDispose = true;
+        Assert.Throws<AggregateException>(session.Dispose);
+        Assert.Contains("unhide:A", log);
+    }
+
+    [Fact]
     public void Rumble_goes_to_active_pad_on_the_next_tick()
     {
         var got = new List<(uint, byte, byte)>();
@@ -182,7 +191,13 @@ public class PadSessionTests
         public event Action<byte, byte>? Rumble;
         public void Submit(in XboxState state) => Sent.Add(state);
         public void RaiseRumble(byte large, byte small) => Rumble?.Invoke(large, small);
-        public void Dispose() => Disposed = true;
+        public bool FailDispose { get; set; }
+
+        public void Dispose()
+        {
+            if (FailDispose) throw new InvalidOperationException("bus gone");
+            Disposed = true;
+        }
     }
 
     sealed class FakeHider(List<string> log) : IDeviceHider

@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Nefarius.Drivers.HidHide;
+using Nefarius.Drivers.HidHide.Exceptions;
 using NyaPad.Core;
 using NyaPad.Devices;
 
@@ -15,7 +17,7 @@ public sealed class HidHideHiderTests : IDisposable
     public HidHideHiderTests()
     {
         ledger = new HiddenLedger(folder.File("hidden.json"));
-        hider = new HidHideHider(hidHide, ledger, Exe);
+        hider = new HidHideHider(hidHide, ledger, Exe, retryDelay: TimeSpan.Zero);
     }
 
     public void Dispose() => folder.Dispose();
@@ -70,6 +72,33 @@ public sealed class HidHideHiderTests : IDisposable
     }
 
     [Fact]
+    public void Busy_driver_is_tried_again()
+    {
+        hidHide.BusyTimes = 3;
+        hider.Hide("A");
+        Assert.Equal(["A"], hidHide.Blocked);
+        hidHide.BusyTimes = 3;
+        hider.Unhide("A");
+        Assert.Empty(hidHide.Blocked);
+    }
+
+    [Fact]
+    public void Driver_that_stays_busy_is_reported_and_nothing_is_written_down()
+    {
+        hidHide.BusyTimes = int.MaxValue;
+        Assert.Throws<HidHideDriverAccessFailedException>(() => hider.Hide("A"));
+        Assert.Empty(ledger.Load());
+    }
+
+    [Fact]
+    public void Failed_hide_is_not_written_down()
+    {
+        hidHide.OnBlock = () => throw new InvalidOperationException("refused");
+        Assert.Throws<InvalidOperationException>(() => hider.Hide("A"));
+        Assert.Empty(ledger.Load());
+    }
+
+    [Fact]
     public void Device_is_written_down_before_it_is_hidden()
     {
         hidHide.OnBlock = () => Assert.Equal(["A"], ledger.Load());
@@ -88,7 +117,11 @@ public sealed class HidHideHiderTests : IDisposable
         public bool IsOperational => true;
         public Version LocalDriverVersion => new(1, 4);
         public bool IsAppListInverted { get; set; }
-        public IReadOnlyList<string> BlockedInstanceIds => Blocked;
+        public int BusyTimes { get; set; }
+        public IReadOnlyList<string> BlockedInstanceIds => BusyTimes-- > 0 ? throw Busy() : Blocked;
+
+        // the library does not let others create this exception
+        static Exception Busy() => (Exception)RuntimeHelpers.GetUninitializedObject(typeof(HidHideDriverAccessFailedException));
         public IReadOnlyList<string> ApplicationPaths => Apps;
         public void AddBlockedInstanceId(string id) { OnBlock?.Invoke(); Blocked.Add(id); }
         public void RemoveBlockedInstanceId(string id) => Blocked.RemoveAll(b => b.Equals(id, StringComparison.OrdinalIgnoreCase));

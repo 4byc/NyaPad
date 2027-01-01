@@ -62,8 +62,9 @@ public sealed class PadSession(Func<IVirtualPad> createPad, IDeviceHider hider, 
 
     public void Dispose()
     {
-        RemoveVirtualPad();
         List<Exception> errors = [];
+        try { RemoveVirtualPad(); }
+        catch (Exception e) { errors.Add(e); } // the real controllers must come back whatever happens here
         foreach (var instanceId in hidden)
         {
             try { hider.Unhide(instanceId); }

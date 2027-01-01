@@ -5,6 +5,9 @@ namespace NyaPad.Core;
 /// <summary>Remembers on disk which devices NyaPad hid, so they can be shown again after a crash.</summary>
 public sealed class HiddenLedger(string filePath)
 {
+    /// <summary>Where a damaged file was moved to, if Load found one.</summary>
+    public string? DamagedCopy { get; private set; }
+
     public IReadOnlyList<string> Load()
     {
         if (!File.Exists(filePath)) return [];
@@ -14,7 +17,8 @@ public sealed class HiddenLedger(string filePath)
             if (ids != null && !ids.Contains(null)) return ids!;
         }
         catch (JsonException) { }
-        File.Move(filePath, filePath + ".bad", overwrite: true);
+        DamagedCopy = filePath + ".bad";
+        File.Move(filePath, DamagedCopy, overwrite: true);
         return [];
     }
 

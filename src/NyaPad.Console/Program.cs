@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Nefarius.Drivers.HidHide;
+using Nefarius.Drivers.HidHide.Exceptions;
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Exceptions;
 using NyaPad.Core;
@@ -19,8 +20,11 @@ try
     if (!hidHide.IsInstalled || !hidHide.IsOperational)
         return Fail("Driver HidHide tidak ditemukan atau tidak aktif. Pasang dulu: https://github.com/nefarius/HidHide/releases", DriverMissing);
 
-    var hider = new HidHideHider(hidHide, new HiddenLedger(Path.Combine(dataFolder, "hidden.json")), Environment.ProcessPath!);
+    var ledger = new HiddenLedger(Path.Combine(dataFolder, "hidden.json"));
+    var hider = new HidHideHider(hidHide, ledger, Environment.ProcessPath!);
     var restored = hider.RestoreLeftovers();
+    if (ledger.DamagedCopy is { } damaged)
+        Console.WriteLine($"Catatan controller tersembunyi rusak dan dipindah ke {damaged}. Kalau DS4 tidak terlihat di game, buka HidHide Configuration Client dan hapus centangnya di tab Devices.");
 
     if (args is ["pulihkan"])
     {
@@ -48,7 +52,8 @@ catch (Exception e)
 
 static void Run(HidHideHider hider, ViGEmClient vigem)
 {
-    // Ctrl+C, closing the window and logging off all end the loop, and then wait until everything is restored.
+    // Ctrl+C, Ctrl+Break and closing the window end the loop, and everything is restored before the process ends.
+    // Windows may not tell a console program about a shutdown. Then the next run restores the controller.
     using var stop = new CancellationTokenSource();
     using var done = new ManualResetEventSlim();
     void Stop(PosixSignalContext c)
@@ -67,25 +72,35 @@ static void Run(HidHideHider hider, ViGEmClient vigem)
         foreach (var name in ConflictCheck.Find(Process.GetProcesses().Select(p => p.ProcessName)))
             Console.WriteLine($"Perhatian: {name} sedang berjalan dan bisa bikin input dobel.");
 
+        using var printer = new BackgroundPrinter(Console.WriteLine);
         using var source = new SdlPadSource();
         using var session = new PadSession(() => new VigemXboxPad(vigem), hider, TimeSpan.FromSeconds(60));
         var clock = Stopwatch.StartNew();
         var latency = new LatencyMeter();
 
-        source.Problem += Console.WriteLine;
+        source.Problem += printer.Print;
         source.Connected += pad =>
         {
-            session.OnConnected(pad);
+            try
+            {
+                session.OnConnected(pad);
+            }
+            catch (HidHideException e)
+            {
+                printer.Print($"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai: {e.Message}");
+                printer.Print("Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya.");
+                return;
+            }
             var battery = source.BatteryPercent(pad.Id) is { } percent ? $", baterai {percent}%" : "";
             var spare = session.ActiveId == pad.Id ? "" : " (cadangan)";
-            Console.WriteLine($"{pad.Name} tersambung lewat {(pad.IsBluetooth ? "Bluetooth" : "USB")}{battery}{spare}");
-            Console.WriteLine($"  {pad.InstanceId}");
+            printer.Print($"{pad.Name} tersambung lewat {(pad.IsBluetooth ? "Bluetooth" : "USB")}{battery}{spare}");
+            printer.Print($"  {pad.InstanceId}");
         };
         source.Disconnected += id =>
         {
             var wasActive = id == session.ActiveId;
             session.OnDisconnected(id, clock.Elapsed);
-            Console.WriteLine(!wasActive ? "Sambungan cadangan terputus."
+            printer.Print(!wasActive ? "Sambungan cadangan terputus."
                 : session.ActiveId == null ? "Controller terputus. Menunggu 60 detik."
                 : "Sambungan terputus, pindah ke cadangan.");
         };
@@ -96,7 +111,7 @@ static void Run(HidHideHider hider, ViGEmClient vigem)
         };
         session.RumbleRequested += source.Rumble;
 
-        Console.WriteLine("NyaPad siap. Sambungkan DS4. Ctrl+C untuk keluar.");
+        printer.Print("NyaPad siap. Sambungkan DS4. Ctrl+C untuk keluar.");
         var nextReport = TimeSpan.FromSeconds(5);
         while (!stop.IsCancellationRequested)
         {
@@ -105,13 +120,13 @@ static void Run(HidHideHider hider, ViGEmClient vigem)
             if (clock.Elapsed >= nextReport)
             {
                 if (latency.Count > 0)
-                    Console.WriteLine($"Waktu proses: rata-rata {latency.AverageMs:0.00} ms, maksimum {latency.MaxMs:0.00} ms ({latency.Count} input)");
+                    printer.Print($"Waktu proses: rata-rata {latency.AverageMs:0.00} ms, maksimum {latency.MaxMs:0.00} ms ({latency.Count} input)");
                 latency.Reset();
                 nextReport = clock.Elapsed + TimeSpan.FromSeconds(5);
             }
             Thread.Sleep(1);
         }
-        Console.WriteLine("Menutup NyaPad dan memulihkan controller.");
+        printer.Print("Menutup NyaPad dan memulihkan controller.");
     }
     finally
     {
