@@ -61,7 +61,7 @@ public sealed unsafe class SdlPadSource : IPadSource
         // SDL would otherwise catch Ctrl+C itself, and NyaPad would never get to restore the controller.
         SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"u8);
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_GAMEPAD))
-            throw new InvalidOperationException($"SDL gagal dijalankan: {SDL_GetError()}");
+            throw new InvalidOperationException($"SDL failed to start: {SDL_GetError()}");
     }
 
     public void Poll()
@@ -138,14 +138,14 @@ public sealed unsafe class SdlPadSource : IPadSource
         }
         catch (FormatException e)
         {
-            Problem?.Invoke($"{name} tidak bisa dipakai: {e.Message}");
+            Problem?.Invoke(L.T($"{name} can't be used: {e.Message}", $"{name} tidak bisa dipakai: {e.Message}"));
             return;
         }
 
         var handle = SDL_OpenGamepad(id);
         if (handle == null)
         {
-            Problem?.Invoke($"{name} tidak bisa dibuka: {SDL_GetError()}");
+            Problem?.Invoke(L.T($"{name} can't be opened: {SDL_GetError()}", $"{name} tidak bisa dibuka: {SDL_GetError()}"));
             return;
         }
         // SDL leaves the light at a blue so dim that it looks off.

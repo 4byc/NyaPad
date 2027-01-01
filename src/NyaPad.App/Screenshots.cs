@@ -26,6 +26,15 @@ static class Screenshots
 
     public static void Save(string folder)
     {
+        foreach (var (code, _) in L.Languages)
+        {
+            L.Use(code);
+            SaveAll(Path.Combine(folder, code));
+        }
+    }
+
+    static void SaveAll(string folder)
+    {
         Directory.CreateDirectory(folder);
         Pages(folder);
         foreach (var (name, status) in Samples)
@@ -43,7 +52,7 @@ static class Screenshots
         [Page.Home] = new HomePage(() => { }, () => { }),
         [Page.Light] = new LightPage(Sample),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, "", "0.1.0"),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, "", "0.1.0"),
     });
 
     static void Pages(string folder)

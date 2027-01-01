@@ -11,7 +11,7 @@ enum Page { Home, Light, Setup, Settings }
 partial class MainWindow : Window
 {
     readonly Func<EngineStatus> status;
-    readonly Dictionary<Page, IPage> pages;
+    Dictionary<Page, IPage> pages = [];
     readonly Dictionary<Page, Button> nav = [];
     readonly DispatcherTimer timer;
     Page current;
@@ -22,16 +22,13 @@ partial class MainWindow : Window
 
     internal MainWindow(Func<EngineStatus> status, Dictionary<Page, IPage> pages)
     {
-        (this.status, this.pages) = (status, pages);
+        this.status = status;
         InitializeComponent();
         Brand.Children.Add(NyaView.Face(Mood.Happy, 30));
         var name = Ui.T("NyaPad", 16, bold: true);
         name.Margin = new Thickness(10, 0, 0, 0);
         name.VerticalAlignment = VerticalAlignment.Center;
         Brand.Children.Add(name);
-        AddNav(Nav, Page.Home, "\uE7FC", "Utama");
-        AddNav(Nav, Page.Light, "\uEA80", "Lampu");
-        AddNav(NavBottom, Page.Settings, "\uE713", "Pengaturan");
 
         SourceInitialized += (_, _) => Theme.DarkTitleBar(this);
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh(), Dispatcher);
@@ -39,7 +36,20 @@ partial class MainWindow : Window
         // Nothing is drawn while nobody can see it
         IsVisibleChanged += (_, _) => RunTimer();
         StateChanged += (_, _) => RunTimer();
-        Open(Page.Home);
+        SetPages(pages, Page.Home);
+    }
+
+    /// <summary>Replaces every page and the menu, for example after the language changed.</summary>
+    internal void SetPages(Dictionary<Page, IPage> next, Page open)
+    {
+        pages = next;
+        nav.Clear();
+        Nav.Children.Clear();
+        NavBottom.Children.Clear();
+        AddNav(Nav, Page.Home, "\uE7FC", L.T("Home", "Utama"));
+        AddNav(Nav, Page.Light, "\uEA80", L.T("Light", "Lampu"));
+        AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
+        Open(open);
     }
 
     internal void Open(Page page)

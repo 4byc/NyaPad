@@ -35,7 +35,7 @@ public sealed class ProfileKeeper(ProfileStore store, Action<Profile> apply, Act
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            if (!failing) log($"Pengaturan belum tersimpan: {e.Message}");
+            if (!failing) log($"Settings not saved: {e.Message}");
             failing = true;
         }
     }

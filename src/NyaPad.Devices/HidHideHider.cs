@@ -17,7 +17,7 @@ public sealed class HidHideHider(
     {
         if (hidHide.IsAppListInverted)
             throw new InvalidOperationException(
-                "Mode \"Inverse application cloak\" di HidHide sedang aktif, jadi game tetap bisa melihat controller asli. Matikan dulu lewat HidHide Configuration Client.");
+                L.T("\"Inverse application cloak\" is on in HidHide, so games can still see the real controller. Turn it off in HidHide Configuration Client.", "Mode \"Inverse application cloak\" di HidHide sedang aktif, jadi game tetap bisa melihat controller asli. Matikan dulu lewat HidHide Configuration Client."));
         if (!Contains(hidHide.ApplicationPaths, ownExePath)) hidHide.AddApplicationPath(ownExePath, true);
         if (hidHide.IsActive) return;
         hidHide.IsActive = true;

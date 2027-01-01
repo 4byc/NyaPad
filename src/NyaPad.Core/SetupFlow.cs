@@ -25,8 +25,8 @@ public sealed class ButtonTest
         ("○", s => s.Buttons.HasFlag(PadButtons.Circle)),
         ("□", s => s.Buttons.HasFlag(PadButtons.Square)),
         ("△", s => s.Buttons.HasFlag(PadButtons.Triangle)),
-        ("Stik kiri", s => Far(s.LeftX) || Far(s.LeftY)),
-        ("Stik kanan", s => Far(s.RightX) || Far(s.RightY)),
+        (L.T("Left stick", "Stik kiri"), s => Far(s.LeftX) || Far(s.LeftY)),
+        (L.T("Right stick", "Stik kanan"), s => Far(s.RightX) || Far(s.RightY)),
     ];
 
     public IReadOnlyList<string> Missing => [.. missing.Select(m => m.Name)];

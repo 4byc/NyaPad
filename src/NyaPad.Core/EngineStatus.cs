@@ -4,7 +4,7 @@ public enum EngineState { Stopped, Starting, Running, DriverMissing, Failed }
 
 public enum Driver { ViGEmBus, HidHide }
 
-public sealed class DriverMissingException(Driver driver) : Exception($"{driver} tidak ditemukan")
+public sealed class DriverMissingException(Driver driver) : Exception($"{driver} not found")
 {
     public Driver Driver => driver;
 }

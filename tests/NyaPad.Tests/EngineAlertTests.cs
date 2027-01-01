@@ -30,5 +30,5 @@ public class EngineAlertTests
 
     [Fact]
     public void Hidden_controller_is_mentioned() =>
-        Assert.Contains("tersembunyi", new EngineAlert().Next(Failed with { RestoreFailed = true }));
+        Assert.Contains("hidden", new EngineAlert().Next(Failed with { RestoreFailed = true }));
 }

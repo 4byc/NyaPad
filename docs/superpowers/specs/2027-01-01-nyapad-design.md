@@ -95,7 +95,7 @@ Setup bisa diulang dari Pengaturan.
 - **Edit profil**: mode, remap, lightbar, getaran, gyro/touchpad. Deadzone dan kurva stik ada di bagian "Lanjutan".
 - **Pengaturan**: jalan bersama Windows, ulangi setup, pulihkan controller, log.
 
-Menutup jendela membuatnya tetap di tray. Keluar lewat menu tray. Gaya visual mengikuti Nyanitor. **[usulan]** Teks aplikasi berbahasa Indonesia, kode berbahasa Inggris.
+Menutup jendela membuatnya tetap di tray. Keluar lewat menu tray. Gaya visual mengikuti Nyanitor. Teks aplikasi berbahasa Inggris, dengan pilihan bahasa Indonesia di Pengaturan (permintaan pemilik, 2027-01-01). Kode dan log berbahasa Inggris.
 
 ## Kalau ada masalah
 

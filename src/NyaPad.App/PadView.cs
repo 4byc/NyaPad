@@ -18,7 +18,7 @@ sealed class PadView : FrameworkElement
 
     public PadView()
     {
-        System.Windows.Automation.AutomationProperties.SetName(this, "Gambar controller");
+        System.Windows.Automation.AutomationProperties.SetName(this, L.T("Controller drawing", "Gambar controller"));
     }
 
     public void Show(PadState next, Rgb color)

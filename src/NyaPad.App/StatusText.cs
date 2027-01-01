@@ -4,28 +4,28 @@ namespace NyaPad.App;
 
 static class StatusText
 {
-    public const string RestoreHelp = "Tutup HidHide Configuration Client kalau sedang terbuka, lalu buka Pengaturan dan klik Pulihkan controller.";
+    public static string RestoreHelp => L.T("Close HidHide Configuration Client if it's open, then open Settings and click Restore controller.", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu buka Pengaturan dan klik Pulihkan controller.");
 
     public static string Headline(EngineStatus s) => s switch
     {
-        { State: EngineState.DriverMissing } => $"{s.MissingDriver} belum terpasang",
-        { State: EngineState.Failed } => "Berhenti karena error",
-        { State: EngineState.Starting } => "Menyiapkan",
-        { State: EngineState.Stopped } => "Berhenti",
-        { Pad: not null } => "Controller tersambung",
-        { WaitingForReturn: true } => "Controller terputus",
-        _ => "Menunggu controller",
+        { State: EngineState.DriverMissing } => L.T($"{s.MissingDriver} isn't installed", $"{s.MissingDriver} belum terpasang"),
+        { State: EngineState.Failed } => L.T("Stopped by an error", "Berhenti karena error"),
+        { State: EngineState.Starting } => L.T("Starting", "Menyiapkan"),
+        { State: EngineState.Stopped } => L.T("Stopped", "Berhenti"),
+        { Pad: not null } => L.T("Controller connected", "Controller tersambung"),
+        { WaitingForReturn: true } => L.T("Controller disconnected", "Controller terputus"),
+        _ => L.T("Waiting for a controller", "Menunggu controller"),
     };
 
     public static string Detail(EngineStatus s) => s switch
     {
-        { State: EngineState.DriverMissing } => "NyaPad butuh driver ini supaya controllermu terbaca di game.",
+        { State: EngineState.DriverMissing } => L.T("NyaPad needs this driver so games can use your controller.", "NyaPad butuh driver ini supaya controllermu terbaca di game."),
         { State: EngineState.Failed, RestoreFailed: true } => RestoreHelp,
-        { State: EngineState.Failed } => "Tutup HidHide Configuration Client kalau sedang terbuka, lalu klik Coba lagi. Rinciannya ada di log (Pengaturan).",
-        { State: EngineState.Starting } => "Sebentar ya.",
-        { State: EngineState.Stopped } => "Controllermu sedang tidak diatur oleh NyaPad.",
-        { Pad: { } pad } => string.Join(" · ", new[] { "DualShock 4", pad.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? $"Baterai {b}%" : null }.OfType<string>()),
-        { WaitingForReturn: true } => "Sambungkan lagi dalam 1 menit, gamenya tidak akan sadar.",
-        _ => "Colok lewat USB, atau tekan tombol PS kalau sudah pernah disambungkan lewat Bluetooth.",
+        { State: EngineState.Failed } => L.T("Close HidHide Configuration Client if it's open, then click Try again. Details are in the log (Settings).", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu klik Coba lagi. Rinciannya ada di log (Pengaturan)."),
+        { State: EngineState.Starting } => L.T("Just a moment.", "Sebentar ya."),
+        { State: EngineState.Stopped } => L.T("NyaPad isn't handling your controller right now.", "Controllermu sedang tidak diatur oleh NyaPad."),
+        { Pad: { } pad } => string.Join(" · ", new[] { "DualShock 4", pad.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null }.OfType<string>()),
+        { WaitingForReturn: true } => L.T("Reconnect within a minute and the game won't notice.", "Sambungkan lagi dalam 1 menit, gamenya tidak akan sadar."),
+        _ => L.T("Plug it in with USB, or press the PS button if it was paired over Bluetooth before.", "Colok lewat USB, atau tekan tombol PS kalau sudah pernah disambungkan lewat Bluetooth."),
     };
 }

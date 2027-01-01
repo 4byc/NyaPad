@@ -25,10 +25,10 @@ public sealed class ProfileStore(string file)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             unread = true;
-            Problem = "Pengaturan controllermu sedang dipakai program lain, jadi NyaPad memakai bawaan dulu. Buka ulang NyaPad untuk mencobanya lagi.";
+            Problem = L.T("Another program is using your controller settings file, so NyaPad is using the defaults for now. Reopen NyaPad to try again.", "Pengaturan controllermu sedang dipakai program lain, jadi NyaPad memakai bawaan dulu. Buka ulang NyaPad untuk mencobanya lagi.");
             return Profile.Default;
         }
-        Problem = "Pengaturan controllermu rusak, jadi NyaPad memakai bawaan. File lamanya disimpan sebagai profil.json.bad.";
+        Problem = L.T("Your controller settings file is damaged, so NyaPad is using the defaults. The old file was kept as profil.json.bad.", "Pengaturan controllermu rusak, jadi NyaPad memakai bawaan. File lamanya disimpan sebagai profil.json.bad.");
         KeepCopy();
         return Profile.Default;
     }

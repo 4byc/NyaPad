@@ -9,17 +9,17 @@ namespace NyaPad.App;
 
 sealed class LightPage : IPage
 {
-    static readonly (string Name, Rgb Color)[] Presets =
+    static (string Name, Rgb Color)[] Presets =>
     [
-        ("Pink Nya", new(0xFF, 0x5F, 0xA2)), ("Merah", new(255, 0, 0)), ("Oranye", new(255, 90, 0)), ("Kuning", new(255, 190, 0)),
-        ("Hijau", new(0, 255, 0)), ("Biru muda", new(0, 190, 255)), ("Ungu", new(140, 0, 255)), ("Putih", new(255, 255, 255)),
+        (L.T("Nya pink", "Pink Nya"), new(0xFF, 0x5F, 0xA2)), (L.T("Red", "Merah"), new(255, 0, 0)), (L.T("Orange", "Oranye"), new(255, 90, 0)), (L.T("Yellow", "Kuning"), new(255, 190, 0)),
+        (L.T("Green", "Hijau"), new(0, 255, 0)), (L.T("Light blue", "Biru muda"), new(0, 190, 255)), (L.T("Purple", "Ungu"), new(140, 0, 255)), (L.T("White", "Putih"), new(255, 255, 255)),
     ];
-    static readonly (string Name, LightMode Mode)[] Modes =
-        [("Tetap", LightMode.Solid), ("Berdenyut", LightMode.Breathing), ("Pelangi", LightMode.Rainbow)];
+    static (string Name, LightMode Mode)[] Modes =>
+        [(L.T("Solid", "Tetap"), LightMode.Solid), (L.T("Breathing", "Berdenyut"), LightMode.Breathing), (L.T("Rainbow", "Pelangi"), LightMode.Rainbow)];
 
     readonly ProfileKeeper profile;
     readonly PadView pad = new() { MaxHeight = 190, HorizontalAlignment = HorizontalAlignment.Center };
-    readonly Slider hue = Bar("Warna", 360, 5), saturation = Bar("Kepekatan", 100, 5), brightness = Bar("Kecerahan", 100, 5);
+    readonly Slider hue = Bar(L.T("Color", "Warna"), 360, 5), saturation = Bar(L.T("Saturation", "Kepekatan"), 100, 5), brightness = Bar(L.T("Brightness", "Kecerahan"), 100, 5);
     readonly TextBlock brightnessText = Ui.T("", fg: Theme.Muted);
     readonly RadioButton[] presets, modes;
     readonly CheckBox lowBattery;
@@ -47,18 +47,18 @@ sealed class LightPage : IPage
         saturation.ValueChanged += (_, _) => SetColor();
         brightness.ValueChanged += (_, _) => Set(s => s with { Brightness = (int)Math.Round(brightness.Value) });
 
-        lowBattery = new CheckBox { Content = "Merah kalau baterai tinggal sedikit", Style = (Style)Application.Current.FindResource("Check"), FontSize = 13.5, Margin = new Thickness(0, 16, 0, 0) };
+        lowBattery = new CheckBox { Content = L.T("Turn red when the battery is low", "Merah kalau baterai tinggal sedikit"), Style = (Style)Application.Current.FindResource("Check"), FontSize = 13.5, Margin = new Thickness(0, 16, 0, 0) };
         lowBattery.Click += (_, _) => Set(s => s with { LowBatteryWarning = lowBattery.IsChecked == true });
 
         View = Ui.Stack(
-            Ui.Title("Lampu"),
+            Ui.Title(L.T("Light", "Lampu")),
             Ui.Card(pad),
             Ui.Card(Ui.Stack(
-                Row("Efek", Wrap(modes)),
-                Row("Pilihan", Wrap(presets)),
-                Row("Warna", hue),
-                Row("Kepekatan", saturation),
-                Row("Kecerahan", brightness, brightnessText),
+                Row(L.T("Effect", "Efek"), Wrap(modes)),
+                Row(L.T("Presets", "Pilihan"), Wrap(presets)),
+                Row(L.T("Color", "Warna"), hue),
+                Row(L.T("Saturation", "Kepekatan"), saturation),
+                Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
                 lowBattery)));
     }
 
@@ -78,7 +78,7 @@ sealed class LightPage : IPage
         if (sat > 0 && Rgb.FromHue(hue.Value, sat) != Rgb.FromHue(h, sat)) hue.Value = h;
         if (Math.Abs(saturation.Value - sat * 100) > 0.5) saturation.Value = sat * 100;
         brightness.Value = s.Brightness;
-        brightnessText.Text = s.Brightness == 0 ? "Mati" : $"{s.Brightness}%";
+        brightnessText.Text = s.Brightness == 0 ? L.T("Off", "Mati") : $"{s.Brightness}%";
         foreach (var (button, p) in presets.Zip(Presets)) button.IsChecked = p.Color == s.Color;
         foreach (var (button, m) in modes.Zip(Modes)) button.IsChecked = m.Mode == s.Mode;
         lowBattery.IsChecked = s.LowBatteryWarning;

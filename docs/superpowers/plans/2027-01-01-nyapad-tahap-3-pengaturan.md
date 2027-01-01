@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Semua Global Constraints tahap 1 dan 2 tetap berlaku: tanpa admin, commit lokal tanpa push, entri HidHide milik program lain tidak diubah, teks Indonesia, warna tampilan hanya di `Theme.cs`.
+- Semua Global Constraints tahap 1 dan 2 tetap berlaku: tanpa admin, commit lokal tanpa push, entri HidHide milik program lain tidak diubah, teks Inggris sebagai bahasa utama dengan pilihan bahasa Indonesia (`L.T("English", "Indonesia")`), warna tampilan hanya di `Theme.cs`.
 - Lampu dikerjakan paling dulu dan dipasang untuk dicoba pemilik sebelum bagian lain.
 - Profil bawaan bekerja persis seperti tahap 2: lampu biru `#0000FF` penuh, tanpa remap, deadzone 0, getaran 100%, gyro dan touchpad mati, mode Xbox.
 - Perubahan langsung terasa dan tersimpan sendiri. Tidak ada tombol Simpan.

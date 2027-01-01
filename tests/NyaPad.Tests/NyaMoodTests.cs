@@ -46,7 +46,7 @@ public class NyaMoodTests
     public void Nya_does_not_claim_a_hidden_controller_is_back()
     {
         var failed = new EngineStatus(EngineState.Failed, Error: "x");
-        Assert.Contains("kukembalikan", NyaMood.Say(failed));
-        Assert.DoesNotContain("kukembalikan", NyaMood.Say(failed with { RestoreFailed = true }));
+        Assert.Contains("gave your controller back", NyaMood.Say(failed));
+        Assert.DoesNotContain("gave your controller back", NyaMood.Say(failed with { RestoreFailed = true }));
     }
 }

@@ -38,7 +38,7 @@ public sealed class PadEngine(
     {
         stop.Cancel();
         if (thread is not { IsAlive: true }) return;
-        if (!thread.Join(StopLimit)) log?.Invoke("Mesin tidak berhenti tepat waktu");
+        if (!thread.Join(StopLimit)) log?.Invoke("Engine did not stop in time");
     }
 
     /// <summary>The controllers were shown again by hand after a failure.</summary>
@@ -80,7 +80,7 @@ public sealed class PadEngine(
         var total = new LatencyMeter();   // for the log
         var pads = new Dictionary<uint, PadInfo>();
         var lasting = parts.DamagedLedger is { } file
-            ? $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client."
+            ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the DS4, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
             : null;
 
         (uint Pad, Rgb Color)? sentLight = null;
@@ -126,20 +126,20 @@ public sealed class PadEngine(
             catch (HideFailedException e)
             {
                 log?.Invoke($"{pad.InstanceId}: {e}");
-                status = status with { Problem = $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya." };
+                status = status with { Problem = L.T($"{pad.Name} couldn't be hidden, so it isn't used yet. Close HidHide Configuration Client if it's open, then reconnect the controller.", $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya.") };
                 return;
             }
             pads[pad.Id] = pad;
             status = status with { Problem = lasting };
             ShowActive();
-            log?.Invoke($"Tersambung: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, {pad.InstanceId}");
+            log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, {pad.InstanceId}");
         };
         source.Disconnected += id =>
         {
             session.OnDisconnected(id, clock.Elapsed);
             if (!pads.Remove(id)) return;
             ShowActive();
-            log?.Invoke($"Terputus, sisa sambungan: {pads.Count}");
+            log?.Invoke($"Disconnected, connections left: {pads.Count}");
         };
         source.StateChanged += (id, state, at) =>
         {
@@ -153,7 +153,7 @@ public sealed class PadEngine(
         session.RumbleRequested += source.Rumble;
 
         status = status with { State = EngineState.Running, Problem = lasting };
-        log?.Invoke($"Mesin jalan, {parts.Restored} controller dipulihkan dari sesi sebelumnya");
+        log?.Invoke($"Engine running, {parts.Restored} controller(s) restored from the last session");
 
         var nextBattery = timing.Battery;
         var nextConflicts = TimeSpan.Zero;
@@ -199,6 +199,6 @@ public sealed class PadEngine(
             log?.Invoke(e.ToString()); // now: an error while cleaning up would replace it
             throw;
         }
-        log?.Invoke($"Mesin berhenti setelah {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} input, rata-rata {total.AverageMs:0.000} ms, maksimum {total.MaxMs:0.00} ms");
+        log?.Invoke($"Engine stopped after {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} inputs, average {total.AverageMs:0.000} ms, maximum {total.MaxMs:0.00} ms");
     }
 }

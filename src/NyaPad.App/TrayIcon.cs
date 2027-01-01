@@ -7,24 +7,34 @@ sealed class TrayIcon : IDisposable
 {
     readonly Forms.NotifyIcon icon;
 
+    readonly Action open, exit;
+
     public TrayIcon(Action open, Action exit)
     {
+        (this.open, this.exit) = (open, exit);
         using var image = typeof(TrayIcon).Assembly.GetManifestResourceStream("nyapad.ico")!;
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Buka NyaPad", null, (_, _) => open());
-        menu.Items.Add("Keluar", null, (_, _) => exit());
         icon = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(image, Forms.SystemInformation.SmallIconSize),
-            ContextMenuStrip = menu,
             Text = "NyaPad",
             Visible = true,
         };
+        SetMenu();
         icon.MouseClick += (_, e) =>
         {
             if (e.Button == Forms.MouseButtons.Left) open();
         };
         icon.BalloonTipClicked += (_, _) => open();
+    }
+
+    /// <summary>Builds the menu in the current language.</summary>
+    public void SetMenu()
+    {
+        icon.ContextMenuStrip?.Dispose();
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add(L.T("Open NyaPad", "Buka NyaPad"), null, (_, _) => open());
+        menu.Items.Add(L.T("Exit", "Keluar"), null, (_, _) => exit());
+        icon.ContextMenuStrip = menu;
     }
 
     public void Show(EngineStatus status)

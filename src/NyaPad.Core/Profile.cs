@@ -39,7 +39,7 @@ sealed class RgbJson : JsonConverter<Rgb>
     {
         var text = reader.TokenType == JsonTokenType.String ? reader.GetString()! : "";
         if (text.Length != 7 || text[0] != '#' || !int.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var v))
-            throw new JsonException("Warna tidak dikenal");
+            throw new JsonException("Unknown color");
         return new Rgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
     }
 

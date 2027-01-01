@@ -39,7 +39,7 @@ public class SetupTests
         ];
         foreach (var s in inputs) test.Add(s);
         Assert.False(test.Passed);
-        Assert.Equal(["Stik kanan"], test.Missing);
+        Assert.Equal(["Right stick"], test.Missing);
         test.Add(new() { RightY = 30000 });
         Assert.True(test.Passed);
     }

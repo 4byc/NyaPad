@@ -14,7 +14,7 @@ sealed class HomePage : IPage
 {
     readonly ContentControl nya = new() { Focusable = false, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock say = Ui.T("", 18, bold: true), headline = Ui.T("", 13.5, Theme.Accent2, bold: true, top: 4), detail = Ui.T("", 13.5, Theme.Muted, top: 2);
-    readonly TextBlock output = Ui.T("Terbaca di game sebagai controller Xbox", 13.5, Theme.Muted, top: 2);
+    readonly TextBlock output = Ui.T(L.T("Games see it as an Xbox controller", "Terbaca di game sebagai controller Xbox"), 13.5, Theme.Muted, top: 2);
     readonly Button action;
     readonly TextBlock notice = Ui.T("");
     readonly Border noticeCard;
@@ -46,7 +46,7 @@ sealed class HomePage : IPage
 
         noticeCard = Ui.Card(notice, Theme.WarnSoft, Theme.Warn);
         padCard = Ui.Card(pad);
-        View = Ui.Stack(Ui.Title("Utama"), Ui.Card(row), noticeCard, padCard);
+        View = Ui.Stack(Ui.Title(L.T("Home", "Utama")), Ui.Card(row), noticeCard, padCard);
     }
 
     public void Show(EngineStatus s)
@@ -63,9 +63,9 @@ sealed class HomePage : IPage
 
         (string label, Action run)? button = s.State switch
         {
-            EngineState.DriverMissing => ("Buka setup", openSetup),
-            EngineState.Failed => ("Coba lagi", restart),
-            EngineState.Stopped => ("Mulai", restart),
+            EngineState.DriverMissing => (L.T("Open setup", "Buka setup"), openSetup),
+            EngineState.Failed => (L.T("Try again", "Coba lagi"), restart),
+            EngineState.Stopped => (L.T("Start", "Mulai"), restart),
             _ => null,
         };
         action.Show(button != null);
@@ -84,5 +84,5 @@ sealed class HomePage : IPage
     }
 
     public static string Conflict(string program) =>
-        $"{program} sedang jalan dan bisa ikut memegang controller, jadi tombol bisa terbaca dobel. Tutup {program} kalau kamu memakai NyaPad.";
+        L.T($"{program} is running and may hold the controller too, so presses can count twice. Close {program} while you use NyaPad.", $"{program} sedang jalan dan bisa ikut memegang controller, jadi tombol bisa terbaca dobel. Tutup {program} kalau kamu memakai NyaPad.");
 }
