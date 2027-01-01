@@ -50,7 +50,7 @@ sealed class TouchCard
             pad.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
-        slide = Ui.Check(L.T("Move the mouse with a finger", "Gerakkan mouse dengan jari"), on => Touch(t => t with { Mouse = on }));
+        slide = Ui.Check(L.T("Use as a laptop touchpad", "Pakai seperti touchpad laptop"), on => Touch(t => t with { Mouse = on }));
         slide.Margin = new Thickness(0, 10, 0, 4);
         (touchSpeed.Minimum, gyroSpeed.Minimum) = (1, 1);
         touchSpeed.ValueChanged += (_, _) => Touch(t => t with { Speed = (int)Math.Round(touchSpeed.Value) });
@@ -92,7 +92,7 @@ sealed class TouchCard
             z.Action.SelectedIndex = (int)t[z.Zone];
         }
         hint.Text = t.Layout != TouchLayout.Whole ? L.T("Press the touchpad down in an area. A light touch doesn't click.", "Tekan touchpad sampai klik di salah satu area. Sentuhan ringan tidak dihitung klik.")
-            : t.Mouse ? L.T("A click is the left mouse button.", "Klik menjadi klik kiri mouse.")
+            : t.Mouse ? L.T("One finger moves the mouse, two fingers scroll. Click: left. Click with two fingers: right.", "Satu jari menggerakkan mouse, dua jari scroll. Klik: kiri. Klik dua jari: kanan.")
             : L.T("A click is one button, set under Buttons.", "Klik menjadi satu tombol, diatur di bagian Tombol.");
         slide.IsChecked = t.Mouse;
         touchRow.Show(t.Mouse);

@@ -177,7 +177,7 @@ static class Pictures
     });
 
     /// <summary>The touchpad with its click areas, and the finger with its trail. The last point is the newest.</summary>
-    public static Picture<(TouchPoint Finger, TouchLayout Layout, IReadOnlyList<Point> Trail)> Touch() => new(232, 116, (default, default, []), (dc, s) =>
+    public static Picture<(TouchPoint Finger, TouchPoint Second, TouchLayout Layout, IReadOnlyList<Point> Trail)> Touch() => new(232, 116, (default, default, default, []), (dc, s) =>
     {
         var pad = new Rect(2, 2, 228, 112);
         dc.DrawRoundedRectangle(Theme.PadPart, Line, pad, 16, 16);
@@ -199,6 +199,7 @@ static class Pictures
             dc.Pop();
         }
         if (s.Finger.Down) dc.DrawEllipse(Theme.Accent, null, new Point(2 + s.Finger.X * 228, 2 + s.Finger.Y * 112), 8, 8);
+        if (s.Second.Down) dc.DrawEllipse(Theme.Accent, null, new Point(2 + s.Second.X * 228, 2 + s.Second.Y * 112), 8, 8);
     });
 }
 

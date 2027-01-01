@@ -21,7 +21,7 @@ public sealed record TouchpadSettings
     public TouchAction BottomLeft { get; init; } = TouchAction.Share;
     public TouchAction BottomRight { get; init; } = TouchAction.Options;
 
-    /// <summary>Sliding a finger moves the mouse.</summary>
+    /// <summary>Sliding a finger moves the mouse, two fingers scroll.</summary>
     public bool Mouse { get; init; }
     public int Speed { get; init; } = 50; // 1 to 100
 
@@ -39,15 +39,16 @@ public sealed class TouchClick
 {
     TouchPoint last = new(false, 0, 0);
     TouchPoint? start;
+    bool two; // the click started with two fingers
 
     /// <summary>What the touchpad does now, or null if it is a normal button.</summary>
     public TouchAction? Update(in PadState s, TouchpadSettings t)
     {
         if (s.Touch.Down) last = s.Touch;
         if ((s.Buttons & PadButtons.Touchpad) == 0) start = null;
-        else start ??= last;
+        else if (start == null) (start, two) = (last, s.Touch.Down && s.Second.Down);
 
-        if (t.Layout == TouchLayout.Whole) return !t.Mouse ? null : start == null ? TouchAction.Off : TouchAction.MouseLeft;
+        if (t.Layout == TouchLayout.Whole) return !t.Mouse ? null : start == null ? TouchAction.Off : two ? TouchAction.MouseRight : TouchAction.MouseLeft;
         return start is { } at ? t[Zone(at, t.Layout)] : TouchAction.Off;
     }
 

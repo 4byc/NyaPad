@@ -32,7 +32,7 @@ sealed class HomePage : IPage
     readonly Picture<(Rgb, double)> lightPicture = Pictures.Light();
     readonly Picture<(PadButtons, bool)> faces = Pictures.Faces();
     readonly Picture<PadButtons> dpad = Pictures.Dpad();
-    readonly Picture<(TouchPoint, TouchLayout, IReadOnlyList<Point>)> touch = Pictures.Touch();
+    readonly Picture<(TouchPoint, TouchPoint, TouchLayout, IReadOnlyList<Point>)> touch = Pictures.Touch();
     readonly FrameworkElement bothSticks;
     double glow = 1;
     Point[] trail = [];
@@ -147,7 +147,7 @@ sealed class HomePage : IPage
         if (p.Gyro.Mode != GyroMode.Off) extras.Add("Gyro");
         touchpad.Value = string.Join(" · ", extras);
         ShowTrail(s.Input.Touch);
-        touch.Show((s.Input.Touch, p.Touchpad.Layout, trail));
+        touch.Show((s.Input.Touch, s.Input.Second, p.Touchpad.Layout, trail));
 
         const PadButtons Faces = PadButtons.Cross | PadButtons.Circle | PadButtons.Square | PadButtons.Triangle, Dpad = PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right;
         var now = ((s.Input.Buttons & Faces) != 0, (s.Input.Buttons & Dpad) != 0, (s.Input.Buttons & (PadButtons.L3 | PadButtons.R3)) != 0, (s.Input.Buttons & PadButtons.Touchpad) != 0);

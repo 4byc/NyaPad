@@ -134,7 +134,7 @@ public sealed class PadEngine(
             var p = profile;
             var touch = click.Update(state, p.Touchpad);
             session.OnState(id, ProfileMapper.Map(state, p, touch));
-            mouse.Touch(state.Touch, p.Touchpad);
+            mouse.Touch(state.Touch, p.Touchpad, state.Second.Down);
             mouse.Hold(touch switch
             {
                 TouchAction.MouseLeft => MouseButtons.Left,
@@ -225,6 +225,7 @@ public sealed class PadEngine(
                 return;
             }
             pads[pad.Id] = pad;
+            touched = false;
             status = status with { Problem = lasting };
             ShowActive();
             log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, {pad.InstanceId}");
@@ -248,6 +249,7 @@ public sealed class PadEngine(
                 total.Add(ms);
             }
             if (state.Touch.Down && !touched) log?.Invoke("First touch on the touchpad");
+            if (!state.Touch.Down && (state.Buttons & PadButtons.Touchpad) != 0 && !touched) log?.Invoke("Touchpad clicked without a touch");
             touched |= state.Touch.Down;
             status = status with { Input = state };
         };

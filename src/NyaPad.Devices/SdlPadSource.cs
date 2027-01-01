@@ -216,6 +216,7 @@ public sealed unsafe class SdlPadSource : IPadSource
         foreach (var (button, to) in Buttons)
             if (SDL_GetGamepadButton(pad, button)) buttons |= to;
 
+        var (newest, other) = Fingers(from);
         return new PadState(buttons,
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX),
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY),
@@ -223,19 +224,20 @@ public sealed unsafe class SdlPadSource : IPadSource
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY),
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER),
             SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER),
-            Finger(from));
+            newest, other);
     }
 
-    static TouchPoint Finger(OpenPad pad)
+    static (TouchPoint Newest, TouchPoint Other) Fingers(OpenPad pad)
     {
-        var newest = new TouchPoint(false, 0, 0);
+        TouchPoint newest = default, other = default;
         for (var i = 0; i < pad.Contacts.Length; i++)
         {
             SDLBool down;
             float x, y, pressure;
-            if (SDL_GetGamepadTouchpadFinger((SDL_Gamepad*)pad.Handle, 0, i, &down, &x, &y, &pressure) && down && pad.Contacts[i] > newest.Contact)
-                newest = new TouchPoint(true, x, y, pad.Contacts[i]);
+            if (!SDL_GetGamepadTouchpadFinger((SDL_Gamepad*)pad.Handle, 0, i, &down, &x, &y, &pressure) || !down) continue;
+            var finger = new TouchPoint(true, x, y, pad.Contacts[i]);
+            (newest, other) = !newest.Down || finger.Contact > newest.Contact ? (finger, newest) : (newest, finger);
         }
-        return newest;
+        return (newest, other);
     }
 }

@@ -7,6 +7,9 @@ public interface IMouse
 {
     void Move(int x, int y);
     void Button(MouseButtons button, bool down);
+
+    /// <summary>120 is one step of a mouse wheel; positive is up.</summary>
+    void Scroll(int amount);
 }
 
 public enum GyroMode { Off, WhileL2, Always }
@@ -24,6 +27,8 @@ public readonly record struct MotionSample(float Yaw, float Pitch, TimeSpan Elap
 public sealed class MouseControl(IMouse mouse)
 {
     const double PixelsPerWidth = 20, PixelsPerHeight = 10; // per step of speed; the touchpad is twice as wide as high
+    const double WheelPerHeight = 24;                       // per step of speed; 120 is one step of a mouse wheel
+    const int WheelStep = 30;                               // sent in quarters of a wheel step
     const double PixelsPerRadian = 24;                      // per step of speed
     const float AtRest = 0.02f;                             // radians per second; the sensor is never fully still
     const short Aiming = 8192;                              // L2 a quarter down
@@ -31,13 +36,19 @@ public sealed class MouseControl(IMouse mouse)
     static readonly MouseButtons[] All = [MouseButtons.Left, MouseButtons.Right, MouseButtons.Middle];
 
     TouchPoint last;
+    double restWheel;
     double restX, restY; // parts of a pixel, kept so slow movement is not lost
     MouseButtons held;
 
-    public void Touch(TouchPoint finger, TouchpadSettings s)
+    /// <param name="two">Two fingers are down: they scroll instead.</param>
+    public void Touch(TouchPoint finger, TouchpadSettings s, bool two = false)
     {
         if (s.Mouse && finger.Down && last.Down && finger.Contact == last.Contact)
-            Move((finger.X - last.X) * PixelsPerWidth * s.Speed, (finger.Y - last.Y) * PixelsPerHeight * s.Speed);
+        {
+            if (two) Scroll((finger.Y - last.Y) * WheelPerHeight * s.Speed);
+            else Move((finger.X - last.X) * PixelsPerWidth * s.Speed, (finger.Y - last.Y) * PixelsPerHeight * s.Speed);
+        }
+        if (!two) restWheel = 0;
         last = finger;
     }
 
@@ -56,6 +67,15 @@ public sealed class MouseControl(IMouse mouse)
         foreach (var b in All)
             if (((held ^ buttons) & b & buttons) != 0) mouse.Button(b, down: true);
         held = buttons;
+    }
+
+    void Scroll(double amount)
+    {
+        restWheel += amount;
+        var whole = (int)Math.Round(restWheel, 3) / WheelStep * WheelStep;
+        if (whole == 0) return;
+        restWheel -= whole;
+        mouse.Scroll(whole);
     }
 
     void Move(double x, double y)

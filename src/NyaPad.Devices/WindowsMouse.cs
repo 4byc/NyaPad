@@ -20,6 +20,8 @@ public sealed unsafe class WindowsMouse : IMouse
         },
     });
 
+    public void Scroll(int amount) => Send(new MouseInput { Data = (uint)amount, Flags = 0x0800 });
+
     static void Send(MouseInput mouse)
     {
         var input = new Input { Type = TypeMouse, Mouse = mouse };
