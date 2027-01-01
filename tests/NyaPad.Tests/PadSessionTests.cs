@@ -1,0 +1,205 @@
+using NyaPad.Core;
+
+namespace NyaPad.Tests;
+
+public class PadSessionTests
+{
+    readonly List<string> log = [];
+    readonly List<FakePad> pads = [];
+    readonly FakeHider hider;
+    readonly PadSession session;
+
+    static readonly PadInfo A = new(1, "DS4", "A", IsBluetooth: true);
+    static readonly PadInfo B = new(2, "DS4", "B", IsBluetooth: false);
+    static readonly PadState CrossDown = new() { Buttons = PadButtons.Cross };
+
+    public PadSessionTests()
+    {
+        hider = new FakeHider(log);
+        session = new PadSession(() =>
+        {
+            log.Add("create");
+            var pad = new FakePad();
+            pads.Add(pad);
+            return pad;
+        }, hider, TimeSpan.FromSeconds(60));
+    }
+
+    [Fact]
+    public void Connect_hides_device_before_creating_virtual_pad()
+    {
+        session.OnConnected(A);
+        Assert.Equal(["hide:A", "create"], log);
+        Assert.Equal(1u, session.ActiveId);
+        Assert.True(session.HasVirtualPad);
+    }
+
+    [Fact]
+    public void Hide_failure_creates_no_virtual_pad()
+    {
+        hider.FailHide = true;
+        Assert.Throws<InvalidOperationException>(() => session.OnConnected(A));
+        Assert.False(session.HasVirtualPad);
+        Assert.Null(session.ActiveId);
+    }
+
+    [Fact]
+    public void State_is_mapped_and_submitted()
+    {
+        session.OnConnected(A);
+        session.OnState(1, CrossDown);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void Second_connection_is_hidden_but_ignored()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        session.OnState(2, CrossDown);
+        Assert.Equal(["hide:A", "create", "hide:B"], log);
+        Assert.DoesNotContain(pads[0].Sent, s => s.Buttons != 0);
+    }
+
+    [Fact]
+    public void Losing_active_pad_promotes_the_other()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        session.OnState(1, CrossDown);
+        session.OnDisconnected(1, TimeSpan.Zero);
+
+        Assert.Equal(2u, session.ActiveId);
+        Assert.Equal(default, pads[0].Sent[^1]);
+        session.OnState(2, CrossDown);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+
+        session.Tick(TimeSpan.FromSeconds(61));
+        Assert.True(session.HasVirtualPad);
+        Assert.Single(pads);
+    }
+
+    [Fact]
+    public void Losing_the_spare_pad_does_not_touch_the_active_one()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        session.OnState(1, CrossDown);
+        session.OnDisconnected(2, TimeSpan.Zero);
+        session.Tick(TimeSpan.FromSeconds(61));
+        Assert.Equal(1u, session.ActiveId);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+        Assert.False(pads[0].Disposed);
+    }
+
+    [Fact]
+    public void Disconnect_releases_all_buttons()
+    {
+        session.OnConnected(A);
+        session.OnState(1, CrossDown);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        Assert.Equal(default, pads[0].Sent[^1]);
+        Assert.Null(session.ActiveId);
+    }
+
+    [Fact]
+    public void Virtual_pad_survives_59s_and_goes_at_60s()
+    {
+        session.OnConnected(A);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.Tick(TimeSpan.FromSeconds(59));
+        Assert.True(session.HasVirtualPad);
+        session.Tick(TimeSpan.FromSeconds(60));
+        Assert.False(session.HasVirtualPad);
+        Assert.True(pads[0].Disposed);
+    }
+
+    [Fact]
+    public void Reconnect_within_keepalive_reuses_virtual_pad()
+    {
+        session.OnConnected(A);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.OnConnected(A with { Id = 7 });
+        session.Tick(TimeSpan.FromSeconds(120));
+        session.OnState(7, CrossDown);
+        Assert.Single(pads);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void Dispose_unhides_everything_it_hid()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        log.Clear();
+        session.Dispose();
+        Assert.Equal(["unhide:A", "unhide:B"], log);
+        Assert.True(pads[0].Disposed);
+    }
+
+    [Fact]
+    public void Dispose_still_unhides_the_rest_when_one_fails()
+    {
+        session.OnConnected(A);
+        session.OnConnected(B);
+        hider.FailUnhide = "A";
+        Assert.Throws<AggregateException>(session.Dispose);
+        Assert.Contains("unhide:B", log);
+    }
+
+    [Fact]
+    public void Rumble_goes_to_active_pad_on_the_next_tick()
+    {
+        var got = new List<(uint, byte, byte)>();
+        session.RumbleRequested += (id, large, small) => got.Add((id, large, small));
+        session.OnConnected(A);
+        pads[0].RaiseRumble(200, 10);
+        Assert.Empty(got); // comes from another thread, so it must wait for the session's own thread
+        session.Tick(TimeSpan.Zero);
+        session.Tick(TimeSpan.Zero);
+        Assert.Equal([(1u, (byte)200, (byte)10)], got);
+    }
+
+    [Fact]
+    public void Rumble_without_active_pad_is_dropped()
+    {
+        var got = 0;
+        session.RumbleRequested += (_, _, _) => got++;
+        session.OnConnected(A);
+        session.OnDisconnected(1, TimeSpan.Zero);
+        pads[0].RaiseRumble(200, 10);
+        session.Tick(TimeSpan.Zero);
+        session.OnConnected(A with { Id = 7 });
+        session.Tick(TimeSpan.Zero);
+        Assert.Equal(0, got);
+    }
+
+    sealed class FakePad : IVirtualPad
+    {
+        public List<XboxState> Sent { get; } = [];
+        public bool Disposed { get; private set; }
+        public event Action<byte, byte>? Rumble;
+        public void Submit(in XboxState state) => Sent.Add(state);
+        public void RaiseRumble(byte large, byte small) => Rumble?.Invoke(large, small);
+        public void Dispose() => Disposed = true;
+    }
+
+    sealed class FakeHider(List<string> log) : IDeviceHider
+    {
+        public bool FailHide { get; set; }
+        public string? FailUnhide { get; set; }
+
+        public void Hide(string id)
+        {
+            if (FailHide) throw new InvalidOperationException("denied");
+            log.Add("hide:" + id);
+        }
+
+        public void Unhide(string id)
+        {
+            if (FailUnhide == id) throw new InvalidOperationException("denied");
+            log.Add("unhide:" + id);
+        }
+    }
+}
