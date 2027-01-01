@@ -6,12 +6,9 @@ using static SDL.SDL3;
 
 namespace NyaPad.Devices;
 
-/// <summary>Reads DualShock 4 controllers through SDL. Use from the thread that created it.</summary>
+/// <summary>Reads DualShock 4 and DualSense controllers through SDL. Use from the thread that created it.</summary>
 public sealed unsafe class SdlPadSource : IPadSource
 {
-    const ushort Sony = 0x054C;
-    static readonly ushort[] DualShock4 = [0x05C4, 0x09CC, 0x0BA0]; // v1, v2, USB wireless adapter
-
     const uint RumbleMs = 5000;
     const ulong RumbleRefreshNs = 4_000_000_000;
 
@@ -56,7 +53,7 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     public event Action<uint, MotionSample>? Moved;
 
-    /// <summary>A DS4 is there but cannot be used. The text is for the user.</summary>
+    /// <summary>A controller is there but cannot be used. The text is for the user.</summary>
     public event Action<string>? Problem;
 
     public ulong NowNs => SDL_GetTicksNS();
@@ -149,9 +146,8 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     void Open(SDL_JoystickID id)
     {
-        if (SDL_GetGamepadVendorForID(id) != Sony || !DualShock4.Contains(SDL_GetGamepadProductForID(id))) return;
+        if (PadModel.Name(SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id)) is not { } name) return;
 
-        var name = SDL_GetGamepadNameForID(id) ?? "DualShock 4";
         string instanceId;
         try
         {

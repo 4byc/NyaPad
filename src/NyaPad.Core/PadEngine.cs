@@ -92,7 +92,7 @@ public sealed class PadEngine(
         var nextDelay = TimeSpan.Zero;
         var pads = new Dictionary<uint, PadInfo>();
         var lasting = parts.DamagedLedger is { } file
-            ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the DS4, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
+            ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the controller, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau controllermu tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
             : null;
 
         (uint Pad, Rgb Color)? sentLight = null;

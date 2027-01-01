@@ -11,7 +11,7 @@ sealed class OutputCard
     [
         ("Xbox", OutputMode.Xbox, L.T("Works in almost every game. Best choice for most.", "Jalan di hampir semua game. Paling aman untuk kebanyakan game.")),
         ("PlayStation", OutputMode.PlayStation, L.T("For games with PlayStation support, so they can show ✕ ○ ◻ △. Older games may not see it.", "Untuk game yang mendukung PlayStation, supaya ikon ✕ ○ ◻ △ bisa muncul. Game lama mungkin tidak membacanya.")),
-        (L.T("Original", "Asli"), OutputMode.Native, L.T("Games use your DS4 directly. NyaPad's light, buttons, rumble, touchpad and motion settings don't apply. Some games may not read it over Bluetooth; USB is safer.", "Game memakai DS4-mu langsung. Pengaturan lampu, tombol, getaran, touchpad, dan gerak dari NyaPad tidak berlaku. Lewat Bluetooth, sebagian game mungkin tidak membacanya; USB lebih aman.")),
+        (L.T("Original", "Asli"), OutputMode.Native, L.T("Games use your controller directly. NyaPad's light, buttons, rumble, touchpad and motion settings don't apply. Some games may not read it over Bluetooth; USB is safer.", "Game memakai controllermu langsung. Pengaturan lampu, tombol, getaran, touchpad, dan gerak dari NyaPad tidak berlaku. Lewat Bluetooth, sebagian game mungkin tidak membacanya; USB lebih aman.")),
     ];
 
     readonly RadioButton[] modes;

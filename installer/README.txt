@@ -1,8 +1,8 @@
-NyaPad - use a DualShock 4 in Windows games
-===========================================
+NyaPad - use a DualShock 4 or DualSense in Windows games
+========================================================
 (Bahasa Indonesia: see BACA-DULU.txt)
 
-Needs: Windows 10 or 11 (64-bit) and a DualShock 4. .NET is already inside.
+Needs: Windows 10 or 11 (64-bit) and a DualShock 4 or DualSense. .NET is already inside.
 
 Install
 1. Double-click NyaPad-Setup.msi.
@@ -13,7 +13,7 @@ Install
    - HidHide: hides the real controller, so presses don't count twice
    - ViGEmBus: creates the controller that games see
    Get the .exe file there and install it (this does need admin rights). Restart the PC if it asks.
-5. Plug in the DualShock 4 and follow the button test.
+5. Plug in the controller and follow the button test.
 
 Use
 - Closing the window keeps NyaPad running in the small icon near the clock. Right-click it to exit.

@@ -90,8 +90,8 @@ sealed class SetupPage : IPage
     {
         List<UIElement> parts =
         [
-            Ui.T(L.T("Plug in the DualShock 4 with a USB cable and it's ready.", "Colok DualShock 4 pakai kabel USB, langsung terbaca."), top: 6),
-            Ui.T(L.T("Prefer Bluetooth? Hold SHARE and PS together until the light flashes fast, then add \"Wireless Controller\" in Bluetooth settings.", "Mau lewat Bluetooth? Tahan SHARE dan PS bersamaan sampai lampunya berkedip cepat, lalu tambahkan \"Wireless Controller\" di pengaturan Bluetooth."), top: 6),
+            Ui.T(L.T("Plug in the DualShock 4 or DualSense with a USB cable and it's ready.", "Colok DualShock 4 atau DualSense pakai kabel USB, langsung terbaca."), top: 6),
+            Ui.T(L.T("Prefer Bluetooth? Hold SHARE (CREATE on a DualSense) and PS together until the light flashes fast, then add the \"Wireless Controller\" in Bluetooth settings.", "Mau lewat Bluetooth? Tahan SHARE (CREATE di DualSense) dan PS bersamaan sampai lampunya berkedip cepat, lalu tambahkan \"Wireless Controller\" di pengaturan Bluetooth."), top: 6),
             Ui.Buttons(Ui.Button(L.T("Open Bluetooth settings", "Buka pengaturan Bluetooth"), () => Shell.Open("ms-settings:bluetooth"))),
         ];
         if (s.Problem is { } problem) parts.Insert(0, Ui.T(problem, fg: Theme.Warn, top: 6));

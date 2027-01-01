@@ -2,7 +2,7 @@ namespace NyaPad.Core;
 
 /// <summary>
 /// Connects real controllers to one virtual controller, or leaves them to games in native mode. The first controller is the active one; others wait as
-/// spares (the same DS4 shows up twice when it is paired over Bluetooth and then plugged in).
+/// spares (the same controller shows up twice when it is paired over Bluetooth and then plugged in).
 /// Use from one thread. Only the virtual controller's rumble may arrive on another.
 /// </summary>
 public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceHider hider, TimeSpan keepAlive, OutputMode mode = OutputMode.Xbox) : IDisposable

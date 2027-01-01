@@ -52,7 +52,7 @@ sealed class CheckCard
             d.Right.Add(s.Input.RightX, s.Input.RightY, clock.Elapsed);
         }
 
-        delay.Text = s.Output == OutputMode.Native ? L.T("None, games use the DS4 directly", "Tidak ada, game memakai DS4 langsung")
+        delay.Text = s.Output == OutputMode.Native ? L.T("None, games use the controller directly", "Tidak ada, game memakai controller langsung")
             : s.MaxDelayMs == 0
             ? L.T("Press something to measure", "Tekan sesuatu untuk mengukur")
             : L.T($"{Number(s.DelayMs, "0.00")} ms average, {Number(s.MaxDelayMs, "0.0")} ms highest", $"Rata-rata {Number(s.DelayMs, "0.00")} ms, tertinggi {Number(s.MaxDelayMs, "0.0")} ms");
