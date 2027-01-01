@@ -39,7 +39,7 @@ dotnet test tests\NyaPad.Tests
 
 ## Legal
 
-Copyright (c) 2027 Maykel Murpi Walidan the First (byc). All rights reserved.
+Copyright (c) 2027 Maykel Murpi Walidan the First (byc). NyaPad is released under the MIT License; see [LICENSE](LICENSE).
 
 Software by others keeps its own license (MIT and zlib), listed in [installer/THIRD-PARTY.txt](installer/THIRD-PARTY.txt).
 
