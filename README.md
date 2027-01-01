@@ -39,7 +39,7 @@ dotnet test tests\NyaPad.Tests
 
 ## Legal
 
-Copyright (c) 2027 Maykel Murpi Walidan the First (byc). All rights reserved; this is a private project.
+Copyright (c) 2027 Maykel Murpi Walidan the First (byc). All rights reserved.
 
 Software by others keeps its own license (MIT and zlib), listed in [installer/THIRD-PARTY.txt](installer/THIRD-PARTY.txt).
 
