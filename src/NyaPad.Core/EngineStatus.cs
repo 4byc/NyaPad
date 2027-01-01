@@ -25,6 +25,9 @@ public sealed record EngineStatus(
     string? Problem = null)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
+
+    /// <summary>The conflicts worth a warning all the time.</summary>
+    public IEnumerable<string> Rivals => Conflicts.Where(c => c != ConflictCheck.Steam);
 }
 
 /// <summary>What the engine runs on. Resources are disposed last.</summary>

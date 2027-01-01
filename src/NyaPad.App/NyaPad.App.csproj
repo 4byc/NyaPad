@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>NyaPad</AssemblyName>
+    <RootNamespace>NyaPad.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\nyapad.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is only for the tray icon; its names clash with WPF's -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <EmbeddedResource Include="..\..\assets\nya.txt" LogicalName="nya.txt" WithCulture="false" />
+    <EmbeddedResource Include="..\..\assets\nyapad.ico" LogicalName="nyapad.ico" WithCulture="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NyaPad.Core\NyaPad.Core.csproj" />
+    <ProjectReference Include="..\NyaPad.Devices\NyaPad.Devices.csproj" />
+  </ItemGroup>
+</Project>

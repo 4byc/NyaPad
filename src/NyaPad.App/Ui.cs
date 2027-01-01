@@ -1,0 +1,83 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace NyaPad.App;
+
+/// <summary>Small builders for what the pages are made of.</summary>
+static class Ui
+{
+    public static TextBlock T(string text, double size = 13.5, Brush? fg = null, bool bold = false, double top = 0) => new()
+    {
+        Text = text,
+        FontSize = size,
+        Foreground = fg ?? Theme.Text,
+        FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+        Margin = new Thickness(0, top, 0, 0),
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    public static TextBlock Title(string text)
+    {
+        var t = T(text, 22, bold: true);
+        t.Margin = new Thickness(0, 0, 0, 14);
+        return t;
+    }
+
+    public static TextBlock Glyph(string code, double size = 16) => new()
+    {
+        Text = code,
+        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+        FontSize = size,
+        Foreground = Theme.Text,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    public static Border Card(UIElement child, Brush? background = null, Brush? border = null) => new()
+    {
+        Background = background ?? Theme.Card,
+        BorderBrush = border ?? Theme.CardBorder,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(10),
+        Padding = new Thickness(20, 16, 20, 16),
+        Margin = new Thickness(0, 0, 0, 14),
+        Child = child,
+    };
+
+    public static StackPanel Stack(params UIElement[] children)
+    {
+        var s = new StackPanel();
+        foreach (var c in children) s.Children.Add(c);
+        return s;
+    }
+
+    /// <summary>A row of buttons that wraps in a narrow window.</summary>
+    public static WrapPanel Buttons(params Button[] buttons)
+    {
+        var w = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var b in buttons)
+        {
+            b.Margin = new Thickness(0, 0, 10, 0);
+            w.Children.Add(b);
+        }
+        return w;
+    }
+
+    public static Button Button(string text, Action click, bool primary = false)
+    {
+        var b = new Button { Content = text, Style = (Style)Application.Current.FindResource(primary ? "PrimaryButton" : "GhostButton") };
+        if (!primary)
+        {
+            b.FontSize = 13;
+            b.Padding = new Thickness(14, 9, 14, 9);
+        }
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    public static UIElement Show(this UIElement e, bool visible)
+    {
+        e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        return e;
+    }
+}
