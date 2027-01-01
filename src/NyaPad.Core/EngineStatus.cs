@@ -29,7 +29,8 @@ public sealed record EngineStatus(
     string? Problem = null,
     bool RestoreFailed = false,
     Rgb Light = default,
-    OutputMode Output = OutputMode.Xbox)
+    OutputMode Output = OutputMode.Xbox,
+    TimeSpan? IdleLeft = null)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 

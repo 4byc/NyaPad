@@ -59,6 +59,24 @@ public class IdleTests
         Assert.False(w.IsIdle(Min(6), Limit));
     }
 
+    [Fact]
+    public void Time_left_counts_down_but_not_while_something_is_held()
+    {
+        var w = new IdleWatch(default);
+        Assert.Equal(Min(3), w.Left(Min(2), Limit));
+        Assert.Equal(default, w.Left(Min(9), Limit));
+        w.See(new PadState { Buttons = PadButtons.Cross }, Min(1));
+        Assert.Equal(Limit, w.Left(Min(3), Limit));
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(0x11, true)]
+    [InlineData(0x19, true)]
+    [InlineData(0x1A, false)]
+    [InlineData(0x31, true)] // DualSense
+    public void Full_bluetooth_reports_are_recognised(byte id, bool full) => Assert.Equal(full, BluetoothReport.IsFull(id));
+
     [Theory]
     [InlineData("a4-ae-12-01-02-ff", 0xA4AE120102FFul)]
     [InlineData("A4:AE:12:01:02:FF", 0xA4AE120102FFul)]

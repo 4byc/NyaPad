@@ -58,8 +58,14 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     public ulong NowNs => SDL_GetTicksNS();
 
-    public SdlPadSource()
+    readonly Action<string>? log;
+    readonly CancellationTokenSource closing = new();
+    readonly List<Task> asking = [];
+
+    /// <param name="log">May be called from another thread.</param>
+    public SdlPadSource(Action<string>? log = null)
     {
+        this.log = log;
         // Off by default, and then input stops as soon as a game has the focus.
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"u8);
         // SDL would otherwise catch Ctrl+C itself, and NyaPad would never get to restore the controller.
@@ -142,6 +148,9 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     public void Dispose()
     {
+        closing.Cancel(); // they use SDL, so they must end before it does
+        try { Task.WaitAll(asking.ToArray(), TimeSpan.FromSeconds(1)); }
+        catch (AggregateException) { }
         foreach (var pad in open.Values) SDL_CloseGamepad((SDL_Gamepad*)pad.Handle);
         open.Clear();
         SDL_Quit();
@@ -151,10 +160,11 @@ public sealed unsafe class SdlPadSource : IPadSource
     {
         if (PadModel.Name(SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id)) is not { } name) return;
 
+        var path = SDL_GetGamepadPathForID(id) ?? "";
         string instanceId;
         try
         {
-            instanceId = DevicePath.ToInstanceId(SDL_GetGamepadPathForID(id) ?? "");
+            instanceId = DevicePath.ToInstanceId(path);
             // A virtual DS4, ours or another program's, has the same numbers as a real one. Using our own would be a loop.
             if (PnPDevice.GetDeviceByInstanceId(instanceId).IsVirtual()) return;
         }
@@ -173,6 +183,9 @@ public sealed unsafe class SdlPadSource : IPadSource
         open[(uint)id] = new OpenPad { Handle = (nint)handle, ChangedAt = NowNs };
         var bluetooth = SDL_GetGamepadConnectionState(handle) == SDL_JoystickConnectionState.SDL_JOYSTICK_CONNECTION_WIRELESS;
         Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle)));
+        if (!bluetooth) return;
+        asking.RemoveAll(t => t.IsCompleted);
+        asking.Add(Task.Run(() => log?.Invoke(FullReports.Ask(path, closing.Token))));
     }
 
     void Close(uint id)

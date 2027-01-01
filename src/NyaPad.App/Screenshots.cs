@@ -10,7 +10,7 @@ namespace NyaPad.App;
 static class Screenshots
 {
     static readonly PadState Pressed = new(PadButtons.Cross | PadButtons.Up | PadButtons.R1 | PadButtons.L3, -20000, 15000, 30000, 0, 12000, 32767);
-    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "DualShock 4", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2), DelayMs: 0.11, MaxDelayMs: 0.9);
+    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "DualShock 4", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2), DelayMs: 0.11, MaxDelayMs: 0.9, IdleLeft: TimeSpan.FromMinutes(9.2));
 
     static readonly Dictionary<string, EngineStatus> Samples = new()
     {

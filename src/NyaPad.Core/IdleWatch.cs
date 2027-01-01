@@ -23,7 +23,15 @@ public sealed class IdleWatch(TimeSpan start)
     /// <summary>Starts counting again.</summary>
     public void Use(TimeSpan now) => used = now;
 
-    public bool IsIdle(TimeSpan now, TimeSpan limit) => !held && now - used >= limit;
+    public bool IsIdle(TimeSpan now, TimeSpan limit) => Left(now, limit) == TimeSpan.Zero;
+
+    /// <summary>The time until the controller counts as idle. Something held keeps it at the limit.</summary>
+    public TimeSpan Left(TimeSpan now, TimeSpan limit)
+    {
+        if (held) return limit;
+        var left = limit - (now - used);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
 
     static bool Far(int a, int b, int distance) => Math.Abs(a - b) > distance;
 }

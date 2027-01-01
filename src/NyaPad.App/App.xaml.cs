@@ -83,7 +83,7 @@ partial class App : Application
             engine?.Stop();
         };
 
-        engine = new PadEngine(() => EngineFactory.Build(Data, Exe), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes) };
+        engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes) };
         var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
         profile.Load();

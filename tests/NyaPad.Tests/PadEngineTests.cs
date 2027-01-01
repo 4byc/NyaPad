@@ -469,6 +469,17 @@ public sealed class PadEngineTests : IDisposable
     }
 
     [Fact]
+    public void Time_until_idle_turn_off_shows_only_when_it_applies()
+    {
+        StartWithPad();
+        Assert.Null(engine.Status.IdleLeft);
+        engine.IdleOff = TimeSpan.FromMinutes(5);
+        Wait(s => s.IdleLeft is { } left && left > TimeSpan.FromMinutes(4) && left <= TimeSpan.FromMinutes(5));
+        source.Charging = true;
+        Wait(s => s.IdleLeft == null);
+    }
+
+    [Fact]
     public void Disconnect_turns_the_controller_off()
     {
         StartWithPad();

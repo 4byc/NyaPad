@@ -24,6 +24,14 @@ static class StatusText
         _ => L.T("Waiting for a controller", "Menunggu controller"),
     };
 
+    /// <summary>When an unused controller is switched off, or null.</summary>
+    public static string? Idle(EngineStatus s) => s.IdleLeft switch
+    {
+        null => null,
+        { TotalMinutes: <= 1 } left => L.T($"Turns off in {Math.Ceiling(left.TotalSeconds):0} s", $"Mati dalam {Math.Ceiling(left.TotalSeconds):0} dtk"),
+        { } left => L.T($"Turns off in {Math.Ceiling(left.TotalMinutes):0} min", $"Mati dalam {Math.Ceiling(left.TotalMinutes):0} mnt"),
+    };
+
     public static string Detail(EngineStatus s) => s switch
     {
         { State: EngineState.DriverMissing } => L.T("NyaPad needs this driver so games can use your controller.", "NyaPad butuh driver ini supaya controllermu terbaca di game."),
@@ -31,7 +39,7 @@ static class StatusText
         { State: EngineState.Failed } => L.T("Close HidHide Configuration Client if it's open, then click Try again. Details are in the log (Settings).", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu klik Coba lagi. Rinciannya ada di log (Pengaturan)."),
         { State: EngineState.Starting } => L.T("Just a moment.", "Sebentar ya."),
         { State: EngineState.Stopped } => L.T("NyaPad isn't handling your controller right now.", "Controllermu sedang tidak diatur oleh NyaPad."),
-        { Pad: { } pad } => string.Join(" · ", new[] { pad.Name, pad.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null }.OfType<string>()),
+        { Pad: { } pad } => string.Join(" · ", new[] { pad.Name, pad.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, Idle(s) }.OfType<string>()),
         { WaitingForReturn: true } => L.T("Reconnect within a minute and the game won't notice.", "Sambungkan lagi dalam 1 menit, gamenya tidak akan sadar."),
         _ => L.T("Plug it in with USB, or press the PS button if it was paired over Bluetooth before.", "Colok lewat USB, atau tekan tombol PS kalau sudah pernah disambungkan lewat Bluetooth."),
     };

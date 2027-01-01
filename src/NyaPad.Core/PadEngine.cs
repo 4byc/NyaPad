@@ -193,6 +193,10 @@ public sealed class PadEngine(
             ShowLight();
         }
 
+        // Until the active controller is switched off; null when that won't happen
+        TimeSpan? IdleLeft() =>
+            idleOff > TimeSpan.Zero && !charging && session.ActiveId is { } id && pads[id].IsBluetooth ? watches[id].Left(clock.Elapsed, idleOff) : null;
+
         void TurnOffUnused()
         {
             if (idleOff != IdleOff)
@@ -239,6 +243,7 @@ public sealed class PadEngine(
                 Input = default,
                 DelayMs = delay.AverageMs,
                 MaxDelayMs = delay.MaxMs,
+                IdleLeft = IdleLeft(),
             };
             ShowLight();
             ShowMotion();
@@ -364,7 +369,7 @@ public sealed class PadEngine(
             if (clock.Elapsed >= nextDelay)
             {
                 nextDelay = clock.Elapsed + timing.Delay;
-                status = status with { DelayMs = delay.AverageMs, MaxDelayMs = delay.MaxMs };
+                status = status with { DelayMs = delay.AverageMs, MaxDelayMs = delay.MaxMs, IdleLeft = IdleLeft() };
             }
 
             if (clock.Elapsed >= nextBattery)
