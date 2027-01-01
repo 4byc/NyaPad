@@ -22,8 +22,25 @@ DS4 v2 (PID 09CC), Windows 11, HidHide 1.4.181, ViGEmBus 1.21.442. Steam berjala
 | DS4 asli tersembunyi | Lulus |
 | NyaPad dimatikan paksa, lalu `pulihkan` | Lulus |
 | NyaPad dimatikan paksa, lalu dijalankan lagi | Lulus |
-| Getaran lewat USB | Terkirim, belum dikonfirmasi terasa |
+| Getaran lewat USB | Lulus |
+
+## Di dalam game: Tekken 7 (1 Januari 2027)
+
+| Tes | Hasil |
+|---|---|
+| Kontrol dan getaran, tanpa input dobel atau delay | Lulus |
+| Kabel dicabut di dalam game, nyambung lagi lewat Bluetooth | Lulus, game tidak dibuka ulang |
+| Waktu proses, sekitar 13 menit | Rata-rata 0,11 ms, maksimum 12,95 ms (sekali), 2.403 input |
+
+Versi setelah perbaikan review: tombol, stik, dan getaran lewat Bluetooth lulus. Waktu proses tidak termasuk jeda baca sampai sekitar 1 ms.
 
 ## Belum dites
 
-Kabel dicabut di dalam game, sesi 30 menit, Sekiro, dan versi setelah perbaikan hasil review di hardware.
+- Sesi 30 menit (terlama sejauh ini sekitar 13 menit)
+- Sekiro
+- Menutup lewat tombol X jendela konsol
+- PC tidur lalu bangun lagi
+
+## Diketahui
+
+- PC dimatikan saat NyaPad jalan: DS4 bisa tetap tersembunyi sampai NyaPad atau `pulihkan` dijalankan. Dibereskan di tahap 2.
