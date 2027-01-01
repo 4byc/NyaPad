@@ -51,6 +51,7 @@ static class Screenshots
     {
         [Page.Home] = new HomePage(() => { }, () => { }),
         [Page.Light] = new LightPage(Sample),
+        [Page.Control] = new ControlPage(Sample, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
         [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, "", "0.1.0"),
     });
@@ -70,6 +71,18 @@ static class Screenshots
             Picture(window, Path.Combine(folder, $"lampu-{name}.png"), 884, 601);
             Picture(window, Path.Combine(folder, $"lampu-{name}-kecil.png"), 604, 441);
         }
+        Sample.Change(_ => new Profile());
+        window.Open(Page.Control);
+        Picture(window, Path.Combine(folder, "kontrol-bawaan.png"), 884, 601);
+        Sample.Change(p => p with
+        {
+            Buttons = p.Buttons.With(PadInput.Cross, PadInput.L2).With(PadInput.Circle, null),
+            LeftStick = new() { DeadZone = 20, Curve = StickCurve.Smooth },
+            Rumble = 40,
+        });
+        ((ControlPage)window.PageOf(Page.Control)).OpenAdvanced();
+        Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1200);
+        Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 1500);
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);

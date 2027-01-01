@@ -37,6 +37,7 @@ static class Theme
         r["AccentHover"] = AccentHover;
         r["OnAccent"] = OnAccent;
         r["RowHover"] = RowHover;
+        r["NavSelected"] = NavSelected;
         r["GhostHover"] = GhostHover;
         r["FocusRing"] = Accent2;
     }

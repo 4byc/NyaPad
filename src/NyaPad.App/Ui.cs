@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NyaPad.Core;
@@ -89,5 +90,44 @@ static class Ui
     {
         e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         return e;
+    }
+
+    public static Slider Bar(string name, double max, double step)
+    {
+        var s = new Slider { Maximum = max, SmallChange = step, LargeChange = step * 2 };
+        AutomationProperties.SetName(s, name);
+        return s;
+    }
+
+    public static RadioButton Radio(string style, string group, string name, Action click)
+    {
+        var b = new RadioButton { Style = (Style)Application.Current.FindResource(style), GroupName = group };
+        AutomationProperties.SetName(b, name);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    public static WrapPanel Wrap(IEnumerable<UIElement> items)
+    {
+        var w = new WrapPanel();
+        foreach (var i in items) w.Children.Add(i);
+        return w;
+    }
+
+    /// <summary>A setting: its name, the control, and its value on the right.</summary>
+    public static DockPanel Row(string label, UIElement control, TextBlock? value = null)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
+        var name = T(label, fg: Theme.Muted);
+        (name.Width, name.VerticalAlignment) = (92, VerticalAlignment.Center);
+        row.Children.Add(name);
+        if (value != null)
+        {
+            (value.Width, value.VerticalAlignment, value.TextAlignment) = (48, VerticalAlignment.Center, TextAlignment.Right);
+            DockPanel.SetDock(value, Dock.Right);
+            row.Children.Add(value);
+        }
+        row.Children.Add(control);
+        return row;
     }
 }

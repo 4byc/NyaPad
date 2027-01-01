@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NyaPad.Core;
@@ -19,7 +18,7 @@ sealed class LightPage : IPage
 
     readonly ProfileKeeper profile;
     readonly PadView pad = new() { MaxHeight = 190, HorizontalAlignment = HorizontalAlignment.Center };
-    readonly Slider hue = Bar(L.T("Color", "Warna"), 360, 5), saturation = Bar(L.T("Saturation", "Kepekatan"), 100, 5), brightness = Bar(L.T("Brightness", "Kecerahan"), 100, 5);
+    readonly Slider hue = Ui.Bar(L.T("Color", "Warna"), 360, 5), saturation = Ui.Bar(L.T("Saturation", "Kepekatan"), 100, 5), brightness = Ui.Bar(L.T("Brightness", "Kecerahan"), 100, 5);
     readonly TextBlock brightnessText = Ui.T("", fg: Theme.Muted);
     readonly RadioButton[] presets, modes;
     readonly CheckBox lowBattery;
@@ -32,13 +31,13 @@ sealed class LightPage : IPage
     public LightPage(ProfileKeeper profile)
     {
         this.profile = profile;
-        presets = [.. Presets.Select(p => Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
+        presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
         foreach (var (button, p) in presets.Zip(Presets))
         {
             button.Background = Ui.Brush(p.Color);
             button.ToolTip = p.Name;
         }
-        modes = [.. Modes.Select(m => Radio("Choice", "mode", m.Name, () => Set(s => s with { Mode = m.Mode })))];
+        modes = [.. Modes.Select(m => Ui.Radio("Choice", "mode", m.Name, () => Set(s => s with { Mode = m.Mode })))];
         foreach (var (button, m) in modes.Zip(Modes)) button.Content = m.Name;
 
         hue.Background = new LinearGradientBrush(new GradientStopCollection(
@@ -54,11 +53,11 @@ sealed class LightPage : IPage
             Ui.Title(L.T("Light", "Lampu")),
             Ui.Card(pad),
             Ui.Card(Ui.Stack(
-                Row(L.T("Effect", "Efek"), Wrap(modes)),
-                Row(L.T("Presets", "Pilihan"), Wrap(presets)),
-                Row(L.T("Color", "Warna"), hue),
-                Row(L.T("Saturation", "Kepekatan"), saturation),
-                Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
+                Ui.Row(L.T("Effect", "Efek"), Ui.Wrap(modes)),
+                Ui.Row(L.T("Presets", "Pilihan"), Ui.Wrap(presets)),
+                Ui.Row(L.T("Color", "Warna"), hue),
+                Ui.Row(L.T("Saturation", "Kepekatan"), saturation),
+                Ui.Row(L.T("Brightness", "Kecerahan"), brightness, brightnessText),
                 lowBattery)));
     }
 
@@ -98,43 +97,5 @@ sealed class LightPage : IPage
         if (filling) return;
         profile.Change(p => p with { Light = change(p.Light) });
         Fill(profile.Current.Light);
-    }
-
-    static Slider Bar(string name, double max, double step)
-    {
-        var s = new Slider { Maximum = max, SmallChange = step, LargeChange = step * 2 };
-        AutomationProperties.SetName(s, name);
-        return s;
-    }
-
-    static RadioButton Radio(string style, string group, string name, Action click)
-    {
-        var b = new RadioButton { Style = (Style)Application.Current.FindResource(style), GroupName = group };
-        AutomationProperties.SetName(b, name);
-        b.Click += (_, _) => click();
-        return b;
-    }
-
-    static WrapPanel Wrap(IEnumerable<UIElement> items)
-    {
-        var w = new WrapPanel();
-        foreach (var i in items) w.Children.Add(i);
-        return w;
-    }
-
-    static DockPanel Row(string label, UIElement control, TextBlock? value = null)
-    {
-        var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
-        var name = Ui.T(label, fg: Theme.Muted);
-        (name.Width, name.VerticalAlignment) = (92, VerticalAlignment.Center);
-        row.Children.Add(name);
-        if (value != null)
-        {
-            (value.Width, value.VerticalAlignment, value.TextAlignment) = (48, VerticalAlignment.Center, TextAlignment.Right);
-            DockPanel.SetDock(value, Dock.Right);
-            row.Children.Add(value);
-        }
-        row.Children.Add(control);
-        return row;
     }
 }

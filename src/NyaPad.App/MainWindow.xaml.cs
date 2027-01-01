@@ -6,7 +6,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum Page { Home, Light, Setup, Settings }
+enum Page { Home, Light, Control, Setup, Settings }
 
 partial class MainWindow : Window
 {
@@ -48,6 +48,7 @@ partial class MainWindow : Window
         NavBottom.Children.Clear();
         AddNav(Nav, Page.Home, "\uE7FC", L.T("Home", "Utama"));
         AddNav(Nav, Page.Light, "\uEA80", L.T("Light", "Lampu"));
+        AddNav(Nav, Page.Control, "\uE9E9", L.T("Controls", "Kontrol"));
         AddNav(NavBottom, Page.Settings, "\uE713", L.T("Settings", "Pengaturan"));
         Open(open);
     }
@@ -59,6 +60,8 @@ partial class MainWindow : Window
         foreach (var (p, button) in nav) button.Background = p == page ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
         Refresh();
     }
+
+    internal IPage PageOf(Page page) => pages[page];
 
     public void Refresh() => pages[current].Show(status());
 
