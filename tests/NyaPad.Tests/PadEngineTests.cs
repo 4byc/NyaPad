@@ -210,6 +210,37 @@ public sealed class PadEngineTests : IDisposable
         Assert.False(engine.Status.RestoreFailed);
     }
 
+    [Fact]
+    public void Light_is_set_on_connecting_and_when_the_profile_changes()
+    {
+        StartWithPad();
+        Thread.Sleep(200);
+        Assert.Equal([(1u, new Rgb(0, 0, 255))], source.Lights); // once, not again and again
+
+        engine.Profile = new Profile { Light = new() { Color = new(255, 0, 0) } };
+        Wait(s => s.Light == new Rgb(255, 0, 0));
+        Assert.Equal((1u, new Rgb(255, 0, 0)), source.Lights.Last());
+    }
+
+    [Fact]
+    public void Light_is_set_again_after_reconnecting()
+    {
+        StartWithPad();
+        source.Do(s => s.Lose(1));
+        source.Do(s => s.Connect(Pad with { Id = 2 }));
+        Wait(s => s.Pad?.Id == 2);
+        Assert.Equal([(1u, new Rgb(0, 0, 255)), (2u, new Rgb(0, 0, 255))], source.Lights);
+    }
+
+    [Fact]
+    public void Effects_send_at_most_twenty_colors_a_second()
+    {
+        engine.Profile = new Profile { Light = new() { Mode = LightMode.Rainbow } };
+        StartWithPad();
+        Thread.Sleep(1000);
+        Assert.InRange(source.Lights.Count, 5, 24);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -226,6 +257,9 @@ public sealed class PadEngineTests : IDisposable
         public void Poll() { while (todo.TryDequeue(out var action)) action(this); }
         public void Rumble(uint id, byte large, byte small) { }
         public int? BatteryPercent(uint id) => Battery;
+        public readonly ConcurrentQueue<(uint Id, Rgb Color)> Lights = new();
+        public bool IsCharging(uint id) => false;
+        public void SetLight(uint id, Rgb color) => Lights.Enqueue((id, color));
         public void Dispose() => log.Enqueue("source gone");
     }
 

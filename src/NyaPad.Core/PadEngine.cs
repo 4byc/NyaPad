@@ -9,14 +9,19 @@ namespace NyaPad.Core;
 public sealed class PadEngine(
     Func<EngineParts> build, Func<IEnumerable<string>> processNames, Action<string>? log = null, EngineTiming? timing = null) : IDisposable
 {
+    static readonly TimeSpan LightInterval = TimeSpan.FromMilliseconds(50); // every color is a message to the controller
     static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(4); // Windows gives a program about 5 s at shutdown
 
     readonly EngineTiming timing = timing ?? EngineTiming.Default;
+    volatile Profile profile = Profile.Default;
     volatile EngineStatus status = new(EngineState.Stopped);
     Thread? thread;
     CancellationTokenSource stop = new();
 
     public EngineStatus Status => status;
+
+    /// <summary>May be replaced at any time, from any thread. Takes effect right away.</summary>
+    public Profile Profile { get => profile; set => profile = value; }
 
     public void Start()
     {
@@ -78,9 +83,25 @@ public sealed class PadEngine(
             ? $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client."
             : null;
 
+        (uint Pad, Rgb Color)? sentLight = null;
+        var charging = false;
+        var nextLight = TimeSpan.Zero;
+
+        void ShowLight()
+        {
+            nextLight = clock.Elapsed + LightInterval;
+            if (session.ActiveId is not { } id) return;
+            var color = LightEffect.At(profile.Light, clock.Elapsed, status.Battery, charging);
+            if (sentLight == (id, color)) return;
+            sentLight = (id, color);
+            source.SetLight(id, color);
+            status = status with { Light = color };
+        }
+
         void ShowActive()
         {
             var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
+            charging = active != null && source.IsCharging(active.Id);
             status = status with
             {
                 Pad = active,
@@ -88,6 +109,7 @@ public sealed class PadEngine(
                 WaitingForReturn = active == null && session.HasVirtualPad,
                 Input = default,
             };
+            ShowLight();
         }
 
         source.Problem += text =>
@@ -142,11 +164,16 @@ public sealed class PadEngine(
             session.Tick(clock.Elapsed);
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 
+            if (clock.Elapsed >= nextLight) ShowLight();
+
             if (clock.Elapsed >= nextBattery)
             {
                 nextBattery = clock.Elapsed + timing.Battery;
                 if (session.ActiveId is { } id)
+                {
+                    charging = source.IsCharging(id);
                     status = status with { Battery = source.BatteryPercent(id), LatencyMs = latency.AverageMs };
+                }
                 latency.Reset();
             }
 

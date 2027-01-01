@@ -26,7 +26,8 @@ public sealed record EngineStatus(
     PadState Input = default,
     double LatencyMs = 0,
     string? Problem = null,
-    bool RestoreFailed = false)
+    bool RestoreFailed = false,
+    Rgb Light = default)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 

@@ -16,4 +16,6 @@ public interface IPadSource : IDisposable
     void Poll();
     void Rumble(uint id, byte large, byte small);
     int? BatteryPercent(uint id);
+    bool IsCharging(uint id);
+    void SetLight(uint id, Rgb color);
 }

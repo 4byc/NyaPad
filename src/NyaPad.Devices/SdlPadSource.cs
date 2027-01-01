@@ -99,6 +99,18 @@ public sealed unsafe class SdlPadSource : IPadSource
         SendRumble(pad);
     }
 
+    public bool IsCharging(uint id)
+    {
+        if (!open.TryGetValue(id, out var pad)) return false;
+        int percent;
+        return SDL_GetGamepadPowerInfo((SDL_Gamepad*)pad.Handle, &percent) is SDL_PowerState.SDL_POWERSTATE_CHARGING or SDL_PowerState.SDL_POWERSTATE_CHARGED;
+    }
+
+    public void SetLight(uint id, Rgb color)
+    {
+        if (open.TryGetValue(id, out var pad)) SDL_SetGamepadLED((SDL_Gamepad*)pad.Handle, color.R, color.G, color.B);
+    }
+
     public int? BatteryPercent(uint id)
     {
         if (!open.TryGetValue(id, out var pad)) return null;
