@@ -41,7 +41,7 @@ sealed class Tabs
         tabs[next].Button.IsChecked = true;
         if (next == Current) return;
         host.Content = tabs[next].Content;
-        Motion.Enter(host, next > Current ? 40 : -40);
+        Motion.EnterParts(host, next > Current ? 70 : -70, 0);
         Current = next;
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using NyaPad.Core;
 
 namespace NyaPad.App;
@@ -11,7 +12,7 @@ interface IPage
     void Show(EngineStatus status);
 
     /// <summary>The movement when the page opens.</summary>
-    void Enter() => Motion.Enter(View, 0, 16);
+    void Enter(int delayMs = 0) => Motion.EnterParts(View, 0, 36, delayMs);
 }
 
 /// <summary>What the home page can open.</summary>
@@ -28,10 +29,14 @@ sealed class HomePage : IPage
     readonly TileGrid tiles = new();
     readonly Tile controller, light, mode, buttons, sticks, touchpad;
     readonly PadView pad = new();
-    readonly Picture<Rgb> lightPicture = Pictures.Light();
+    readonly Picture<(Rgb, double)> lightPicture = Pictures.Light();
     readonly Picture<(PadButtons, bool)> faces = Pictures.Faces();
     readonly Picture<PadButtons> dpad = Pictures.Dpad();
-    readonly Picture<(TouchPoint, TouchLayout)> touch = Pictures.Touch();
+    readonly Picture<(TouchPoint, TouchLayout, IReadOnlyList<Point>)> touch = Pictures.Touch();
+    readonly FrameworkElement bothSticks;
+    double glow = 1;
+    Point[] trail = [];
+    (bool Faces, bool Dpad, bool Sticks, bool Touch) pressed;
     readonly StickView left = new(), right = new();
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly ProfileKeeper profile;
@@ -50,9 +55,12 @@ sealed class HomePage : IPage
         (action.VerticalAlignment, action.Margin) = (VerticalAlignment.Center, new Thickness(16, 0, 0, 0));
 
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-        DockPanel.SetDock(nya, Dock.Left);
         DockPanel.SetDock(action, Dock.Right);
-        row.Children.Add(nya);
+        var drift = new TranslateTransform();
+        var floating = new Border { Child = nya, RenderTransform = drift };
+        Motion.Alive(floating, t => drift.Y = Math.Sin(t * 2.2) * 2.5);
+        DockPanel.SetDock(floating, Dock.Left);
+        row.Children.Add(floating);
         row.Children.Add(action);
         var text = Ui.Stack(say, headline);
         text.VerticalAlignment = VerticalAlignment.Center;
@@ -61,24 +69,25 @@ sealed class HomePage : IPage
 
         noticeCard = Ui.Card(notice, Theme.WarnSoft, Theme.Warn);
 
-        var bothSticks = new StackPanel { Orientation = Orientation.Horizontal };
+        var pair = new StackPanel { Orientation = Orientation.Horizontal };
         left.Margin = new Thickness(0, 0, 10, 0);
-        bothSticks.Children.Add(left);
-        bothSticks.Children.Add(right);
-        tiles.Add(controller = new Tile("Controller", pad, () => links.Control(ControlSection.Check), accent: true), isWide: true);
+        pair.Children.Add(left);
+        pair.Children.Add(right);
+        bothSticks = new Viewbox { Child = pair };
+        Motion.Alive(lightPicture, t => glow = 0.9 + 0.16 * Math.Sin(t * 2));
+        tiles.Add(controller = new Tile("Controller", new PadStage(pad), () => links.Control(ControlSection.Check), accent: true), isWide: true);
         tiles.Add(light = new Tile(L.T("Light", "Lampu"), lightPicture, links.Light));
         tiles.Add(mode = new Tile("Mode", faces, () => links.Control(ControlSection.General)));
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
-        tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), new Viewbox { Child = bothSticks }, () => links.Control(ControlSection.Sticks)));
+        tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), bothSticks, () => links.Control(ControlSection.Sticks)));
         tiles.Add(touchpad = new Tile(L.T("Touchpad and motion", "Touchpad dan gerak"), touch, () => links.Control(ControlSection.Touchpad)), isWide: true);
         View = Ui.Stack(header, noticeCard, tiles);
     }
 
-    public void Enter()
+    public void Enter(int delayMs = 0)
     {
-        Motion.Enter(header, 0, 12);
-        var delay = 0;
-        foreach (UIElement tile in tiles.Children) Motion.Enter(tile, 0, 22, delay += 45);
+        Motion.Enter(header, -40, 0, delayMs);
+        foreach (UIElement tile in tiles.Children) Motion.Enter(tile, 0, 70, delayMs += 70, 0.8);
     }
 
     public void Show(EngineStatus s)
@@ -120,7 +129,7 @@ sealed class HomePage : IPage
         pad.Show(s.Input, s.Pad == null ? default : s.Light);
 
         light.Value = p.Output == OutputMode.Native ? L.T("Set by the game", "Diatur game") : $"{LightPage.Name(p.Light.Mode)} · {p.Light.Brightness}%";
-        lightPicture.Show(s.Pad != null ? s.Light : LightEffect.At(p.Light, clock.Elapsed, null, false));
+        lightPicture.Show((s.Pad != null ? s.Light : LightEffect.At(p.Light, clock.Elapsed, null, false), glow));
 
         mode.Value = OutputCard.Name(p.Output) + " · " + L.T($"Rumble {p.Rumble}%", $"Getaran {p.Rumble}%");
         faces.Show((s.Input.Buttons & (PadButtons.Cross | PadButtons.Circle | PadButtons.Square | PadButtons.Triangle), p.Output == OutputMode.Xbox));
@@ -137,7 +146,23 @@ sealed class HomePage : IPage
         if (p.Touchpad.Mouse) extras.Add(L.T("Moves the mouse", "Menggerakkan mouse"));
         if (p.Gyro.Mode != GyroMode.Off) extras.Add("Gyro");
         touchpad.Value = string.Join(" · ", extras);
-        touch.Show((s.Input.Touch, p.Touchpad.Layout));
+        ShowTrail(s.Input.Touch);
+        touch.Show((s.Input.Touch, p.Touchpad.Layout, trail));
+
+        const PadButtons Faces = PadButtons.Cross | PadButtons.Circle | PadButtons.Square | PadButtons.Triangle, Dpad = PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right;
+        var now = ((s.Input.Buttons & Faces) != 0, (s.Input.Buttons & Dpad) != 0, (s.Input.Buttons & (PadButtons.L3 | PadButtons.R3)) != 0, (s.Input.Buttons & PadButtons.Touchpad) != 0);
+        if (now.Item1 && !pressed.Faces) Motion.Bump(faces);
+        if (now.Item2 && !pressed.Dpad) Motion.Bump(dpad);
+        if (now.Item3 && !pressed.Sticks) Motion.Bump(bothSticks);
+        if (now.Item4 && !pressed.Touch) Motion.Bump(touch);
+        pressed = now;
+    }
+
+    // Follows the finger, and catches up once it is lifted
+    void ShowTrail(TouchPoint finger)
+    {
+        if (!Motion.On || (!finger.Down && trail.Length == 0)) return;
+        trail = finger.Down ? [.. trail.TakeLast(9), new Point(finger.X, finger.Y)] : trail[1..];
     }
 
     public static string Conflict(string program) =>

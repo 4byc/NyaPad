@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using NyaPad.Core;
 
@@ -20,6 +21,7 @@ partial class MainWindow : Window
     ProfileBar bar = null!;
     Button size = null!;
     Page current;
+    bool greeted;
 
     /// <summary>Set before closing for real. Otherwise closing only hides the window.</summary>
     public bool Exiting { get; set; }
@@ -44,7 +46,15 @@ partial class MainWindow : Window
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh(), Dispatcher);
         timer.Stop();
         // Nothing is drawn while nobody can see it
-        IsVisibleChanged += (_, _) => RunTimer();
+        IsVisibleChanged += (_, _) =>
+        {
+            RunTimer();
+            Motion.Awake(IsVisible && IsActive);
+            if (IsVisible) Greet();
+        };
+        Activated += (_, _) => Motion.Awake(IsVisible);
+        Deactivated += (_, _) => Motion.Awake(false);
+        Side.SizeChanged += (_, _) => MovePill(nav[Place(current)], false);
         StateChanged += (_, _) =>
         {
             RunTimer();
@@ -77,12 +87,35 @@ partial class MainWindow : Window
         var changed = page != current;
         current = page;
         PageHost.Content = pages[page].View;
-        // Light and controls are opened from the home page, so they belong to it
-        var place = page is Page.Light or Page.Control ? Page.Home : page;
-        foreach (var (p, button) in nav) button.Background = p == place ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
+        var place = Place(page);
+        MovePill(nav[place], changed);
         Bar.Show(page != Page.Setup);
         if (changed) pages[page].Enter();
+
         Refresh();
+    }
+
+    // Light and controls are opened from the home page, so they belong to it
+    static Page Place(Page page) => page is Page.Light or Page.Control ? Page.Home : page;
+
+    void MovePill(Button button, bool animate)
+    {
+        Side.UpdateLayout();
+        if (button.ActualHeight == 0) return; // not on screen yet; the sidebar says when it is
+        var slot = LayoutInformation.GetLayoutSlot(button);
+        Pill.Height = button.ActualHeight;
+        Motion.SlideTo(Pill, ((Panel)button.Parent).TranslatePoint(default, Side).Y + slot.Y + button.Margin.Top, animate);
+    }
+
+    // The first time with the intro, later only the page comes in again
+    void Greet()
+    {
+        if (!Motion.On) return;
+        var delay = greeted ? 0 : Intro.RevealMs;
+        if (!greeted) Cover.Content = new Intro(() => Cover.Content = null);
+        greeted = true;
+        pages[current].Enter(delay);
+        Motion.Enter(bar.View, 0, 90, delay + 250);
     }
 
     internal IPage PageOf(Page page) => pages[page];

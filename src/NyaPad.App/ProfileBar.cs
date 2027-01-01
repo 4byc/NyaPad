@@ -37,10 +37,12 @@ sealed class ProfileBar
         };
     }
 
+    int Place(int id) => profile.Set.Items.ToList().FindIndex(i => i.Id == id);
+
     void Move(int by)
     {
         var items = profile.Set.Items;
-        var at = items.ToList().FindIndex(i => i.Id == profile.Active.Id);
+        var at = Place(profile.Active.Id);
         profile.Select(items[(at + by + items.Count) % items.Count].Id);
     }
 
@@ -49,7 +51,12 @@ sealed class ProfileBar
         home.IsEnabled = !atHome;
         var now = (profile.Set, profile.Active.Id);
         if (shown is { } s && s.Item2 == now.Id && ReferenceEquals(s.Item1, now.Set)) return;
-        if (shown is { } old && old.Item2 != now.Id) Motion.Fade(name);
+        if (shown is { } old && old.Item2 != now.Id)
+        {
+            var from = Place(now.Id) > Place(old.Item2) ? 36 : -36;
+            Motion.Enter(name, from);
+            Motion.Enter(about, from, delayMs: 40);
+        }
         shown = now;
         var p = profile.Active;
         name.Text = p.Title;

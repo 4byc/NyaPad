@@ -23,7 +23,9 @@ sealed class Tile
         DockPanel.SetDock(words, Dock.Bottom);
         body.Children.Add(words);
         body.Children.Add(picture);
-        View = Motion.Press(new Button { Content = body, Style = (Style)Application.Current.FindResource("Tile"), HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        View = Motion.Press(new Button { Content = body, Style = (Style)Application.Current.FindResource("Tile"), HorizontalContentAlignment = HorizontalAlignment.Stretch }, hover: 1.025);
+        View.MouseEnter += (_, _) => Motion.Size(picture, 1.08, 320);
+        View.MouseLeave += (_, _) => Motion.Size(picture, 1, 260);
         if (accent) (View.Background, View.BorderBrush, value.Foreground) = (Theme.AccentSoft, Theme.AccentSoft, Theme.Text);
         AutomationProperties.SetName(View, name);
         View.Click += (_, _) => open();
@@ -100,15 +102,17 @@ sealed class Picture<T>(double width, double height, T first, Action<DrawingCont
 
 static class Pictures
 {
-    static readonly Pen Line = Frozen(Theme.PadLine, 1.5), Symbol = Frozen(Theme.Text, 2.5), Lit = Frozen(Theme.OnAccent, 2.5);
+    public static readonly Pen SymbolPen = Frozen(Theme.Text, 2.5);
+    static readonly Pen Line = Frozen(Theme.PadLine, 1.5), Lit = Frozen(Theme.OnAccent, 2.5);
     static readonly Geometry Arrow = Geometry.Parse("M 42,6 L 68,6 L 68,36 L 55,50 L 42,36 Z");
     static readonly Typeface Font = new("Segoe UI Semibold");
 
-    /// <summary>The light bar with its glow.</summary>
-    public static Picture<Rgb> Light() => new(140, 90, default, (dc, c) =>
+    /// <summary>The light bar with its glow, which may swell.</summary>
+    public static Picture<(Rgb Color, double Glow)> Light() => new(140, 90, (default, 1), (dc, s) =>
     {
+        var c = s.Color;
         var glow = new RadialGradientBrush(System.Windows.Media.Color.FromArgb(150, c.R, c.G, c.B), System.Windows.Media.Color.FromArgb(0, c.R, c.G, c.B));
-        dc.DrawEllipse(glow, null, new Point(70, 45), 70, 45);
+        dc.DrawEllipse(glow, null, new Point(70, 45), 70 * s.Glow, 45 * s.Glow);
         dc.DrawRoundedRectangle(c == default ? Theme.PadPart : Ui.Brush(c), Line, new Rect(20, 38, 100, 14), 7, 7);
     });
 
@@ -124,29 +128,37 @@ static class Pictures
         {
             var on = (s.Pressed & b) != 0;
             dc.DrawEllipse(on ? Theme.Accent : Theme.PadPart, Line, new Point(x, y), 17, 17);
-            var pen = on ? Lit : Symbol;
+            var pen = on ? Lit : SymbolPen;
             if (s.Xbox)
             {
                 var text = new FormattedText(letter, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, 17, pen.Brush, 1.25);
                 dc.DrawText(text, new Point(x - text.Width / 2, y - text.Height / 2));
                 return;
             }
-            switch (b)
-            {
-                case PadButtons.Cross:
-                    dc.DrawLine(pen, new Point(x - 6, y - 6), new Point(x + 6, y + 6));
-                    dc.DrawLine(pen, new Point(x + 6, y - 6), new Point(x - 6, y + 6));
-                    break;
-                case PadButtons.Circle: dc.DrawEllipse(null, pen, new Point(x, y), 7, 7); break;
-                case PadButtons.Square: dc.DrawRectangle(null, pen, new Rect(x - 6, y - 6, 12, 12)); break;
-                default:
-                    dc.DrawLine(pen, new Point(x, y - 8), new Point(x + 7.5, y + 5));
-                    dc.DrawLine(pen, new Point(x + 7.5, y + 5), new Point(x - 7.5, y + 5));
-                    dc.DrawLine(pen, new Point(x - 7.5, y + 5), new Point(x, y - 8));
-                    break;
-            }
+            Symbol(dc, b, new Point(x, y), 7, pen);
         }
     });
+
+    /// <summary>The sign on one of the four main buttons.</summary>
+    public static void Symbol(DrawingContext dc, PadButtons b, Point p, double r, Pen pen)
+    {
+        var s = r * 0.86;
+        switch (b)
+        {
+            case PadButtons.Cross:
+                dc.DrawLine(pen, p + new Vector(-s, -s), p + new Vector(s, s));
+                dc.DrawLine(pen, p + new Vector(s, -s), p + new Vector(-s, s));
+                break;
+            case PadButtons.Circle: dc.DrawEllipse(null, pen, p, r, r); break;
+            case PadButtons.Square: dc.DrawRectangle(null, pen, new Rect(p.X - s, p.Y - s, 2 * s, 2 * s)); break;
+            default:
+                Point top = p + new Vector(0, -r * 1.14), right = p + new Vector(r * 1.07, r * 0.71), left = p + new Vector(-r * 1.07, r * 0.71);
+                dc.DrawLine(pen, top, right);
+                dc.DrawLine(pen, right, left);
+                dc.DrawLine(pen, left, top);
+                break;
+        }
+    }
 
     public static Picture<PadButtons> Dpad() => new(110, 110, default, (dc, pressed) =>
     {
@@ -163,8 +175,8 @@ static class Pictures
         }
     });
 
-    /// <summary>The touchpad with its click areas and the finger.</summary>
-    public static Picture<(TouchPoint Finger, TouchLayout Layout)> Touch() => new(232, 116, default, (dc, s) =>
+    /// <summary>The touchpad with its click areas, and the finger with its trail. The last point is the newest.</summary>
+    public static Picture<(TouchPoint Finger, TouchLayout Layout, IReadOnlyList<Point> Trail)> Touch() => new(232, 116, (default, default, []), (dc, s) =>
     {
         var pad = new Rect(2, 2, 228, 112);
         dc.DrawRoundedRectangle(Theme.PadPart, Line, pad, 16, 16);
@@ -178,6 +190,13 @@ static class Pictures
         }
         if (s.Layout != TouchLayout.Whole) dc.DrawLine(Line, new Point(116, 2), new Point(116, 114));
         if (s.Layout == TouchLayout.Corners) dc.DrawLine(Line, new Point(2, 58), new Point(230, 58));
+        for (var i = 0; i < s.Trail.Count; i++)
+        {
+            var fresh = (i + 1.0) / (s.Trail.Count + 1);
+            dc.PushOpacity(fresh * 0.5);
+            dc.DrawEllipse(Theme.Accent, null, new Point(2 + s.Trail[i].X * 228, 2 + s.Trail[i].Y * 112), 7 * fresh, 7 * fresh);
+            dc.Pop();
+        }
         if (s.Finger.Down) dc.DrawEllipse(Theme.Accent, null, new Point(2 + s.Finger.X * 228, 2 + s.Finger.Y * 112), 8, 8);
     });
 
@@ -186,5 +205,24 @@ static class Pictures
         var p = new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         p.Freeze();
         return p;
+    }
+}
+
+/// <summary>The controller drawing floating over a slowly turning shape.</summary>
+sealed class PadStage : Grid
+{
+    readonly RotateTransform turn = new();
+    readonly TranslateTransform drift = new();
+
+    public PadStage(PadView pad)
+    {
+        var shape = new System.Windows.Shapes.Path { Data = Blob.Shape(new Point(100, 100), 90, 0), Fill = Theme.AccentSoftHover, Stretch = Stretch.Uniform, RenderTransform = turn, RenderTransformOrigin = new Point(0.5, 0.5) };
+        Children.Add(shape);
+        Children.Add(new Border { Child = pad, RenderTransform = drift });
+        Motion.Alive(this, t =>
+        {
+            turn.Angle = t * 9 % 360;
+            drift.Y = Math.Sin(t * 1.5) * 3;
+        });
     }
 }
