@@ -42,6 +42,21 @@ public sealed class ProfileKeeperTests : IDisposable
     }
 
     [Fact]
+    public void Reset_to_defaults_survives_a_restart()
+    {
+        new ProfileStore(FilePath).Save(new Profile
+        {
+            Output = OutputMode.PlayStation, Rumble = 10, Light = new() { Mode = LightMode.Rainbow }, Buttons = ButtonMap.Default.With(PadInput.L1, null),
+            LeftStick = new() { DeadZone = 9 }, Touchpad = new() { Mouse = true }, Gyro = new() { Mode = GyroMode.Always },
+        });
+        keeper.Load();
+        keeper.Change(_ => Profile.Default);
+        keeper.Flush();
+        Assert.Equal(Profile.Default, applied[^1]);
+        Assert.Equal(Profile.Default, new ProfileStore(FilePath).Load());
+    }
+
+    [Fact]
     public void Nothing_changed_means_nothing_written()
     {
         keeper.Load();

@@ -90,7 +90,7 @@ partial class App : Application
                 [Page.Light] = new LightPage(profile),
                 [Page.Control] = new ControlPage(profile, engine.TestRumble),
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, SetLanguage, Data, version),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), OpenSetup, Restore, engine.Start, SetLanguage, profile, Data, version),
             };
 
             void OpenSetup()

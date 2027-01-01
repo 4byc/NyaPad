@@ -13,9 +13,10 @@ sealed class SettingsPage : IPage
     string? result;
 
     public FrameworkElement View { get; }
+    public ResetCard Reset { get; }
 
     /// <param name="restore">Stops the engine, shows every controller again, and returns what to tell the user.</param>
-    public SettingsPage(Autostart autostart, Action redoSetup, Func<string> restore, Action start, Action<string> setLanguage, string logFolder, string version)
+    public SettingsPage(Autostart autostart, Action redoSetup, Func<string> restore, Action start, Action<string> setLanguage, ProfileKeeper profile, string logFolder, string version)
     {
         this.autostart = autostart;
         autostartBox = new CheckBox { Content = L.T("Start with Windows", "Jalan bersama Windows"), Style = (Style)Application.Current.FindResource("Check") };
@@ -40,6 +41,7 @@ sealed class SettingsPage : IPage
         var languageRow = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var b in languages) languageRow.Children.Add(b);
 
+        Reset = new ResetCard(profile);
         View = Ui.Stack(
             Ui.Title(L.T("Settings", "Pengaturan")),
             Ui.Card(Ui.Stack(Ui.T("Language / Bahasa", 15, bold: true), languageRow)),
@@ -53,6 +55,7 @@ sealed class SettingsPage : IPage
                 Ui.T(L.T("This stops NyaPad and shows the controllers it was hiding.", "Ini menghentikan NyaPad dan memunculkan lagi controller yang disembunyikannya."), fg: Theme.Muted, top: 2),
                 restoreResult,
                 Ui.Buttons(restoreButton, startButton))),
+            Reset.View,
             Ui.Card(Ui.Stack(
                 Ui.T("Log", 15, bold: true),
                 Ui.T(L.T("A record of events and errors, useful when something goes wrong.", "Catatan kejadian dan error, berguna kalau ada masalah."), fg: Theme.Muted, top: 2),
@@ -62,6 +65,7 @@ sealed class SettingsPage : IPage
 
     public void Show(EngineStatus s)
     {
+        Reset.Show();
         autostartBox.IsChecked = autostart.IsOn;
         restoreResult.Text = result ?? "";
         restoreResult.Show(result != null);

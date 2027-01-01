@@ -66,7 +66,7 @@ static class Screenshots
         [Page.Light] = new LightPage(Sample),
         [Page.Control] = new ControlPage(Sample, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, "", "0.1.0"),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => { }, () => "", () => { }, _ => { }, Sample, "", "0.1.0"),
     });
 
     static void Pages(string folder)
@@ -111,6 +111,8 @@ static class Screenshots
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);
+        ((SettingsPage)window.PageOf(Page.Settings)).Reset.Ask();
+        Picture(window, Path.Combine(folder, "pengaturan-reset.png"), 604, 1150);
         var steps = new Dictionary<string, EngineStatus>
         {
             ["driver"] = Samples["driver"],
