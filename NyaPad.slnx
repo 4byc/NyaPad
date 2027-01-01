@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NyaPad.Console/NyaPad.Console.csproj" />
+    <Project Path="src/NyaPad.Core/NyaPad.Core.csproj" />
+    <Project Path="src/NyaPad.Devices/NyaPad.Devices.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NyaPad.Tests/NyaPad.Tests.csproj" />
+  </Folder>
+</Solution>
