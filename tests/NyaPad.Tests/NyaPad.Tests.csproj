@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\NyaPad.Core\NyaPad.Core.csproj" />
+    <ProjectReference Include="..\..\src\NyaPad.Devices\NyaPad.Devices.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
