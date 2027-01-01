@@ -58,6 +58,8 @@ public sealed unsafe class SdlPadSource : IDisposable
     {
         // Off by default, and then input stops as soon as a game has the focus.
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"u8);
+        // SDL would otherwise catch Ctrl+C itself, and NyaPad would never get to restore the controller.
+        SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"u8);
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_GAMEPAD))
             throw new InvalidOperationException($"SDL gagal dijalankan: {SDL_GetError()}");
     }
