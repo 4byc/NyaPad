@@ -1,0 +1,20 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- Wraps dist\app (NyaPad.exe with .NET inside, plus its native DLLs). Build it with tools\Buat-Installer.ps1. -->
+  <PropertyGroup>
+    <OutputName>NyaPad-Setup</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputPath>..\dist\</OutputPath>
+    <SuppressPdbOutput>true</SuppressPdbOutput>
+    <DefineConstants>AppDir=$(MSBuildThisFileDirectory)..\dist\app</DefineConstants>
+    <!-- These want registry values for files in a user's own folder. Needed only for programs shared by several users.
+         ICE61: the same version may replace itself. -->
+    <SuppressIces>ICE38;ICE61;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+  <Target Name="CopyReadme" AfterTargets="Build">
+    <Copy SourceFiles="README.txt;BACA-DULU.txt" DestinationFolder="..\dist\" />
+  </Target>
+</Project>

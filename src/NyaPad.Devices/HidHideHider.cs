@@ -69,6 +69,14 @@ public sealed class HidHideHider(
         return ids.Count;
     }
 
+    /// <summary>For removing NyaPad: undoes everything it did in HidHide.</summary>
+    public void Forget()
+    {
+        RestoreLeftovers();
+        foreach (var path in Retry(() => hidHide.ApplicationPaths.Where(p => p.Equals(ownExePath, StringComparison.OrdinalIgnoreCase)).ToArray()))
+            Retry(() => hidHide.RemoveApplicationPath(path));
+    }
+
     // Another program using HidHide at that moment (its own settings window, for example) makes a call fail.
     T Retry<T>(Func<T> action)
     {

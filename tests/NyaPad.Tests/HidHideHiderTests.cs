@@ -89,6 +89,17 @@ public sealed class HidHideHiderTests : IDisposable
     }
 
     [Fact]
+    public void Forget_shows_hidden_controllers_and_removes_only_this_app()
+    {
+        hidHide.Apps.AddRange([@"C:\DS4Windows\DS4Windows.exe", Exe.ToUpperInvariant()]);
+        hidHide.Blocked.Add("of another program");
+        hider.Hide("A");
+        hider.Forget();
+        Assert.Equal([@"C:\DS4Windows\DS4Windows.exe"], hidHide.Apps);
+        Assert.Equal(["of another program"], hidHide.Blocked);
+    }
+
+    [Fact]
     public void Busy_driver_is_tried_again()
     {
         hidHide.BusyTimes = 3;

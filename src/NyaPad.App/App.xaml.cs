@@ -10,6 +10,8 @@ namespace NyaPad.App;
 // Options:
 //   --tray                 start without showing the window
 //   --screenshot <folder>  save pictures of every page with sample data and exit; touches no controller
+//   --quit                 close the running NyaPad (used by the installer before an update)
+//   --uninstall            the same, and remove NyaPad from HidHide and autostart (used when it is removed)
 partial class App : Application
 {
     static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NyaPad");
@@ -19,6 +21,7 @@ partial class App : Application
     readonly AppLog log = new(Path.Combine(Data, "nyapad.log"));
     readonly EngineAlert alert = new();
     SingleInstance? single;
+    IDisposable? quitting;
     PadEngine? engine;
     TrayIcon? tray;
     MainWindow? window;
@@ -34,6 +37,12 @@ partial class App : Application
         {
             Screenshots.Save(folder);
             Shutdown();
+            return;
+        }
+
+        if (e.Args is ["--quit"] or ["--uninstall"])
+        {
+            Shutdown((e.Args[0] == "--quit" ? InstallerCommands.Quit(Exe) : InstallerCommands.Uninstall(Data, Exe, log.Write)) ? 0 : 1);
             return;
         }
 
@@ -143,6 +152,7 @@ partial class App : Application
         window.HiddenToTray += ShowTrayHint;
         tray = new TrayIcon(ShowWindow, Exit, profile);
         single!.OnShowRequested(ShowWindow);
+        quitting = QuitRequest.Listen(() => Dispatcher.BeginInvoke(Exit));
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
 
         var looking = false;
@@ -235,6 +245,7 @@ partial class App : Application
         engine?.Stop();
         profile?.Flush();
         tray?.Dispose();
+        quitting?.Dispose();
         single?.Dispose();
         base.OnExit(e);
     }

@@ -1,0 +1,107 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- Version comes from the exe (Directory.Build.props). NEVER change the UpgradeCode: it is what lets a new version
+       replace the old one. Installs for this user only, so Windows doesn't ask for admin rights. -->
+  <Package Name="NyaPad"
+           Manufacturer="Maykel Murpi Walidan the First (byc)"
+           Version="!(bind.FileVersion.NyaPadExe)"
+           UpgradeCode="67D629D3-1039-4C9E-8BC4-2E485B6B4CE8"
+           Scope="perUser"
+           Compressed="yes">
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of NyaPad is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="NyaPadIcon.exe" SourceFile="..\assets\nyapad.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NyaPadIcon.exe" />
+    <Property Id="ARPCOMMENTS" Value="Uses a DualShock 4 in games. Needs the free drivers HidHide and ViGEmBus; NyaPad's setup shows where to get them." />
+
+    <!-- NyaPad hides the real controller while it runs. So it is asked to close by itself, which shows the controller
+         again, before Windows looks at the files. When it is removed it also cleans up HidHide and autostart. -->
+    <Property Id="NYAEXE" Secure="yes">
+      <DirectorySearch Id="InstalledFolder" Path="[LocalAppDataFolder]Programs\NyaPad" Depth="0">
+        <FileSearch Id="InstalledExe" Name="NyaPad.exe" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="NYA_REMOVE" Secure="yes" />
+    <CustomAction Id="QuitNyaPad" Directory="TARGETDIR" ExeCommand="&quot;[NYAEXE]&quot; --quit" Execute="immediate" Return="ignore" />
+    <CustomAction Id="CleanUpNyaPad" Directory="TARGETDIR" ExeCommand="&quot;[NYAEXE]&quot; --uninstall" Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="QuitNyaPad" Before="InstallValidate"
+              Condition="NYAEXE AND NOT NYA_REMOVE AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="CleanUpNyaPad" Before="InstallValidate"
+              Condition="NYAEXE AND (NYA_REMOVE OR (REMOVE ~= &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE))" />
+    </InstallExecuteSequence>
+
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="art\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="art\banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open NyaPad now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#NyaPadExe]" />
+    <CustomAction Id="LaunchNyaPad" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <ui:WixUI Id="WixUI_Minimal" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchNyaPad"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed and NOT NYA_REMOVE" />
+
+      <!-- NyaPad is already installed: ask Update or Remove instead of the license screen. Remove = install nothing;
+           the major upgrade still removes the old version. -->
+      <Dialog Id="NyaUpgradeDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="220" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}NyaPad is already installed" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Close your game first: the controller disconnects for a moment." />
+        <Control Id="UpdateText" Type="Text" X="25" Y="62" Width="225" Height="40" NoPrefix="yes"
+                 Text="Replace it with version [ProductVersion]. Your settings and profiles are kept." />
+        <Control Id="Update" Type="PushButton" X="262" Y="64" Width="90" Height="17" Default="yes" Text="&amp;Update">
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+        </Control>
+        <Control Id="RemoveText" Type="Text" X="25" Y="122" Width="225" Height="40" NoPrefix="yes"
+                 Text="Remove NyaPad from this PC. Your profiles stay in %APPDATA%\NyaPad; delete that folder to remove them too." />
+        <Control Id="Remove" Type="PushButton" X="262" Y="124" Width="90" Height="17" Text="&amp;Remove">
+          <Publish Property="NYA_REMOVE" Value="1" />
+          <Publish Property="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="0" />
+          <Publish Property="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="{}" />
+          <Publish Event="Remove" Value="All" />
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+      <InstallUISequence>
+        <Show Dialog="override WelcomeEulaDlg" Before="ProgressDlg" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+        <Show Dialog="NyaUpgradeDlg" After="WelcomeEulaDlg" Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      </InstallUISequence>
+    </UI>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="NyaPad">
+          <Component Id="MainExe">
+            <File Id="NyaPadExe" Source="$(AppDir)\NyaPad.exe" KeyPath="yes">
+              <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="NyaPad"
+                        Description="Use your DualShock 4 in games" WorkingDirectory="INSTALLFOLDER" Advertise="yes"
+                        Icon="NyaPadIcon.exe" />
+            </File>
+          </Component>
+          <Component Id="Licenses">
+            <File Id="ThirdParty" Source="THIRD-PARTY.txt" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main">
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="Licenses" />
+      <Files Directory="INSTALLFOLDER" Include="$(AppDir)\*.dll" />
+    </Feature>
+  </Package>
+</Wix>

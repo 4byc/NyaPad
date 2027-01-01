@@ -1,0 +1,27 @@
+NyaPad - pakai DualShock 4 di game Windows
+==========================================
+(English: README.txt)
+
+Butuh: Windows 10 atau 11 (64-bit) dan DualShock 4. .NET sudah ada di dalamnya.
+
+Cara pasang
+1. Klik dua kali NyaPad-Setup.msi.
+2. Kalau muncul layar biru "Windows protected your PC", klik "More info" lalu "Run anyway".
+   Layar itu muncul karena installer ini belum ditandatangani digital.
+3. Setujui teksnya, klik Install, lalu Finish. Tidak perlu izin admin.
+4. NyaPad membuka Setup. Kalau ada driver yang belum terpasang, Setup membuka halaman resminya:
+   - HidHide: menyembunyikan controller asli, supaya tombol tidak terbaca dobel
+   - ViGEmBus: membuat controller yang dibaca game
+   Ambil file .exe di sana lalu pasang (yang ini perlu izin admin). Restart PC kalau diminta.
+5. Colok DualShock 4 lalu ikuti tes tombolnya.
+
+Cara pakai
+- Kalau jendelanya ditutup, NyaPad tetap jalan di ikon kecil dekat jam. Klik kanan ikonnya untuk keluar.
+- Bahasa Indonesia, tema, dan "Jalan bersama Windows" ada di Settings.
+- Tutup DS4Windows atau DSX selama memakai NyaPad.
+
+Update atau hapus
+- Jalankan NyaPad-Setup.msi yang baru, lalu pilih Update atau Remove. Tutup game dulu.
+- Atau hapus lewat Settings Windows > Apps > Installed apps.
+- Profil tetap ada di %APPDATA%\NyaPad. HidHide dan ViGEmBus juga tetap terpasang; hapus lewat
+  Installed apps kalau tidak dipakai program lain.

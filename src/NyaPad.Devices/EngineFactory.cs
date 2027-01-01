@@ -30,6 +30,9 @@ public static class EngineFactory
     /// <summary>Shows every controller again that NyaPad hid. Only while the engine is stopped. Returns how many.</summary>
     public static int Restore(string dataFolder, string exePath) => Hider(dataFolder, exePath).Hider.RestoreLeftovers();
 
+    /// <summary>For removing NyaPad: leaves nothing of it in HidHide.</summary>
+    public static void Forget(string dataFolder, string exePath) => Hider(dataFolder, exePath).Hider.Forget();
+
     static (HidHideHider Hider, HiddenLedger Ledger) Hider(string dataFolder, string exePath)
     {
         var hidHide = new HidHideControlService();
