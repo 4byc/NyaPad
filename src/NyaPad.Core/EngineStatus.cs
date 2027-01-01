@@ -24,7 +24,8 @@ public sealed record EngineStatus(
     int? Battery = null,
     bool WaitingForReturn = false,
     PadState Input = default,
-    double LatencyMs = 0,
+    double DelayMs = 0,
+    double MaxDelayMs = 0,
     string? Problem = null,
     bool RestoreFailed = false,
     Rgb Light = default)
@@ -40,7 +41,7 @@ public sealed record EngineParts(
     Func<IVirtualPad> CreatePad, IDeviceHider Hider, Func<IPadSource> CreateSource,
     int Restored, string? DamagedLedger, IDisposable Resources);
 
-public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts)
+public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan Conflicts, TimeSpan Delay)
 {
-    public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+    public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1));
 }

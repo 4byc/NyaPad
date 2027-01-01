@@ -82,8 +82,11 @@ public sealed class PadEngine(
         using var session = new PadSession(parts.CreatePad, parts.Hider, timing.KeepAlive);
 
         var clock = Stopwatch.StartNew();
-        var latency = new LatencyMeter(); // since the last battery reading, for the window
-        var total = new LatencyMeter();   // for the log
+        var delay = new LatencyMeter(); // of the active controller, for the window
+        var total = new LatencyMeter(); // for the log
+        uint? measured = null;
+        var firstState = false;
+        var nextDelay = TimeSpan.Zero;
         var pads = new Dictionary<uint, PadInfo>();
         var lasting = parts.DamagedLedger is { } file
             ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the DS4, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau DS4 tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
@@ -114,12 +117,19 @@ public sealed class PadEngine(
         {
             var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
             charging = active != null && source.IsCharging(active.Id);
+            if (active != null && active.Id != measured)
+            {
+                (measured, firstState) = (active.Id, true);
+                delay.Reset();
+            }
             status = status with
             {
                 Pad = active,
                 Battery = active == null ? null : source.BatteryPercent(active.Id),
                 WaitingForReturn = active == null && session.HasVirtualPad,
                 Input = default,
+                DelayMs = delay.AverageMs,
+                MaxDelayMs = delay.MaxMs,
             };
             ShowLight();
         }
@@ -158,8 +168,12 @@ public sealed class PadEngine(
             session.OnState(id, ProfileMapper.Map(state, profile));
             if (id != session.ActiveId) return;
             var ms = (source.NowNs - at) / 1e6;
-            latency.Add(ms);
-            total.Add(ms);
+            if (firstState) firstState = false; // includes hiding the controller
+            else
+            {
+                delay.Add(ms);
+                total.Add(ms);
+            }
             status = status with { Input = state };
         };
         session.RumbleRequested += Rumble;
@@ -200,15 +214,20 @@ public sealed class PadEngine(
 
             if (clock.Elapsed >= nextLight) ShowLight();
 
+            if (clock.Elapsed >= nextDelay)
+            {
+                nextDelay = clock.Elapsed + timing.Delay;
+                status = status with { DelayMs = delay.AverageMs, MaxDelayMs = delay.MaxMs };
+            }
+
             if (clock.Elapsed >= nextBattery)
             {
                 nextBattery = clock.Elapsed + timing.Battery;
                 if (session.ActiveId is { } id)
                 {
                     charging = source.IsCharging(id);
-                    status = status with { Battery = source.BatteryPercent(id), LatencyMs = latency.AverageMs };
+                    status = status with { Battery = source.BatteryPercent(id) };
                 }
-                latency.Reset();
             }
 
             // Listing processes takes many milliseconds, so it never happens on this thread.

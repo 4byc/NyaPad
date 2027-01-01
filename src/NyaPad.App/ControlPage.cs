@@ -16,6 +16,8 @@ sealed class ControlPage : IPage
     readonly Slider rumble = Ui.Bar(L.T("Rumble", "Getaran"), 100, 5);
     readonly TextBlock rumbleText = Ui.T("", fg: Theme.Muted);
     readonly StickPart left, right;
+    readonly CheckCard check;
+    public CheckCard Check => check;
     readonly Border advanced;
     readonly Button toggle;
     Profile? shown;
@@ -32,6 +34,12 @@ sealed class ControlPage : IPage
         rumble.ValueChanged += (_, _) => Set(p => p with { Rumble = (int)Math.Round(rumble.Value) });
         left = new StickPart(L.T("Left stick", "Stik kiri"), "left", change => Set(p => p with { LeftStick = change(p.LeftStick) }));
         right = new StickPart(L.T("Right stick", "Stik kanan"), "right", change => Set(p => p with { RightStick = change(p.RightStick) }));
+
+        check = new CheckCard((l, r) => Set(p => p with
+        {
+            LeftStick = l is { } a ? p.LeftStick with { DeadZone = a } : p.LeftStick,
+            RightStick = r is { } b ? p.RightStick with { DeadZone = b } : p.RightStick,
+        }));
 
         advanced = Ui.Card(Ui.Stack(left.View, right.View));
         advanced.Show(false);
@@ -51,6 +59,7 @@ sealed class ControlPage : IPage
                 Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble)))),
+            check.View,
             toggle,
             advanced);
     }
@@ -70,6 +79,7 @@ sealed class ControlPage : IPage
         var p = profile.Current;
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
+        check.Show(s);
         left.Stick.Show(s.Input.LeftX, s.Input.LeftY, p.LeftStick);
         right.Stick.Show(s.Input.RightX, s.Input.RightY, p.RightStick);
     }

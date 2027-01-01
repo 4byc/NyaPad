@@ -27,7 +27,7 @@ public sealed class PadEngineTests : IDisposable
             if (driverMissing) throw new DriverMissingException(Driver.ViGEmBus);
             return new EngineParts(() => new FakePad(submitted), new FakeHider(log, () => failHide, () => failUnhide), () => source, 0, damagedLedger, new Resources(log));
         }, () => { lock (processes) return [.. processes]; }, messages.Enqueue,
-        new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30)));
+        new EngineTiming(KeepAlive: TimeSpan.FromMilliseconds(300), Battery: TimeSpan.FromMilliseconds(30), Conflicts: TimeSpan.FromMilliseconds(30), Delay: TimeSpan.FromMilliseconds(30)));
     }
 
     public void Dispose() => engine.Dispose();
@@ -263,6 +263,38 @@ public sealed class PadEngineTests : IDisposable
         Assert.Equal([(100, 100), (0, 0)], source.Rumbles.Select(r => ((int)r.Large, (int)r.Small)));
     }
 
+    [Fact]
+    public void Delay_is_shown_without_the_first_state_of_a_connection()
+    {
+        engine.Start();
+        source.Do(s =>
+        {
+            s.Connect(Pad);
+            s.NowNs = 20_000_000;
+            s.Send(1, default); // 20 ms, mostly hiding the DS4
+            s.NowNs = 1_000_000;
+            s.Send(1, new PadState { LeftX = 1 });
+            s.NowNs = 3_000_000;
+            s.Send(1, new PadState { LeftX = 2 });
+        });
+        Wait(s => s.MaxDelayMs > 0);
+        Assert.Equal(3, engine.Status.MaxDelayMs, 3);
+        Assert.Equal(2, engine.Status.DelayMs, 3);
+    }
+
+    [Fact]
+    public void Delay_starts_over_with_a_new_connection()
+    {
+        StartWithPad();
+        source.Do(s => s.NowNs = 9_000_000);
+        source.Do(s => s.Send(1, default));
+        source.Do(s => s.Send(1, new PadState { LeftX = 1 }));
+        Wait(s => s.MaxDelayMs > 8);
+        source.Do(s => s.Lose(1));
+        source.Do(s => s.Connect(Pad with { Id = 2 }));
+        Wait(s => s.Pad?.Id == 2 && s.MaxDelayMs == 0);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -271,7 +303,7 @@ public sealed class PadEngineTests : IDisposable
         public event Action<uint>? Disconnected;
         public event Action<uint, PadState, ulong>? StateChanged;
         public event Action<string>? Problem { add { } remove { } }
-        public ulong NowNs => 0;
+        public ulong NowNs { get; set; }
         public void Do(Action<FakeSource> action) => todo.Enqueue(action);
         public void Connect(PadInfo pad) => Connected?.Invoke(pad);
         public void Lose(uint id) => Disconnected?.Invoke(id);

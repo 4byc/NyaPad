@@ -10,7 +10,7 @@ namespace NyaPad.App;
 static class Screenshots
 {
     static readonly PadState Pressed = new(PadButtons.Cross | PadButtons.Up | PadButtons.R1 | PadButtons.L3, -20000, 15000, 30000, 0, 12000, 32767);
-    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "PS4 Controller", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2));
+    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "PS4 Controller", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2), DelayMs: 0.11, MaxDelayMs: 0.9);
 
     static readonly Dictionary<string, EngineStatus> Samples = new()
     {
@@ -43,6 +43,19 @@ static class Screenshots
             Picture(window, Path.Combine(folder, $"utama-{name}.png"), 884, 601);
             Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 604, 441);
         }
+    }
+
+    static StickDrift Drift(double rest, int releases)
+    {
+        var d = new StickDrift();
+        var x = (short)(rest * 327.67);
+        for (var i = 0; i < releases; i++)
+        {
+            d.Add(short.MaxValue, 0, default);
+            d.Add(x, 0, TimeSpan.FromSeconds(i));
+            d.Add(x, 0, TimeSpan.FromSeconds(i + 0.5));
+        }
+        return d;
     }
 
     static readonly ProfileKeeper Sample = new(new ProfileStore(""), _ => { }, _ => { });
@@ -83,6 +96,11 @@ static class Screenshots
         ((ControlPage)window.PageOf(Page.Control)).OpenAdvanced();
         Picture(window, Path.Combine(folder, "kontrol-lengkap.png"), 884, 1200);
         Picture(window, Path.Combine(folder, "kontrol-kecil.png"), 604, 1500);
+        var check = ((ControlPage)window.PageOf(Page.Control)).Check;
+        check.Use(Drift(0.6, 3), Drift(4.2, 3));
+        Picture(window, Path.Combine(folder, "kontrol-drift.png"), 884, 1300);
+        check.Use(Drift(0.6, 2), Drift(4.2, 1));
+        Picture(window, Path.Combine(folder, "kontrol-tes.png"), 604, 1700);
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 884, 601);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 604, 441);
