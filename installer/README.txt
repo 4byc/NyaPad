@@ -17,6 +17,8 @@ Install
 
 Use
 - Closing the window keeps NyaPad running in the small icon near the clock. Right-click it to exit.
+- Several controllers: each gets a player number on Home. Pick another number there to swap two players.
+- Gamepads of other brands: turn them on in Settings (beta).
 - Bahasa Indonesia, themes and "Start with Windows" are in Settings.
 - Disconnect (Home, or right-click the icon) turns a Bluetooth controller off; press PS to use it again.
   Settings can do this by itself after 5 to 30 unused minutes.

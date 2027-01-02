@@ -17,6 +17,8 @@ Cara pasang
 
 Cara pakai
 - Kalau jendelanya ditutup, NyaPad tetap jalan di ikon kecil dekat jam. Klik kanan ikonnya untuk keluar.
+- Beberapa controller: tiap controller dapat nomor pemain di Home. Pilih nomor lain di sana untuk menukar dua pemain.
+- Gamepad merek lain: nyalakan di Settings (beta).
 - Bahasa Indonesia, tema, dan "Jalan bersama Windows" ada di Settings.
 - Putuskan (di Home, atau klik kanan ikonnya) mematikan controller Bluetooth; tekan PS untuk memakainya lagi.
   Di Settings bisa diatur supaya mati sendiri setelah 5 sampai 30 menit tidak dipakai.

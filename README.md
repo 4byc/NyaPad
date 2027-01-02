@@ -4,29 +4,36 @@
 
 Use DualShock 4 and DualSense controllers in Windows games. NyaPad hides the real controllers from games, so presses don't count twice, and gives them virtual ones instead.
 
+<p align="center"><img src="assets/home.png" width="760" alt="Home with three controllers, each with its own player number, battery and mode"></p>
+
 ## What it does
 
 - Three outputs: Xbox, PlayStation (a virtual DualShock 4) or Original (the controller as it is).
-- Several players: up to 4 controllers as Xbox or 8 as PlayStation, each with its own number, light color and, if you like, its own profile and mode. Home lists the controllers, and each one has its own page.
+- Several players: up to 4 controllers as Xbox or 8 as PlayStation, each with its own number, light color and, if you like, its own profile and mode. Home lists the controllers, and each one has its own page. Swap two players whenever you like; NyaPad asks first and remembers the numbers.
 - Adaptive triggers of the DualSense: heavy, gun or vibration. Other controllers imitate gun and vibration with rumble.
 - Buttons, sticks and triggers can be changed, with a check for stick drift.
 - Light color, rumble, gyro, and the touchpad as a mouse.
 - Turns off an unused Bluetooth controller to save battery (off until you choose a time in Settings), or right away with Disconnect.
 - Profiles, which switch by themselves when one of their games opens.
 - Tells you when the battery is low.
+- Works with the keyboard and names everything for screen readers.
 - English, with Bahasa Indonesia in Settings.
+
+<p align="center"><img src="assets/controller.png" width="760" alt="The page of one controller with its light, mode, buttons, sticks and triggers"></p>
 
 ## Install
 
 You need Windows 10 or 11 (64-bit), a DualShock 4 or DualSense, and two free drivers that are **not** included: [HidHide](https://github.com/nefarius/HidHide/releases/latest) and [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest). NyaPad's setup opens these pages for you. The steps are in [installer/README.txt](installer/README.txt) ([Bahasa Indonesia](installer/BACA-DULU.txt)).
 
-Tested on one PC with one controller (DualShock 4 v2), by USB and Bluetooth. DualSense support is still being tested; the back buttons of the Edge are not supported. Gamepads of other brands, also in Xbox mode or with their own dongle, are a beta option in Settings; they get a player number, a profile and rumble, but their lights can't be set.
+Tested on one PC with three controllers at once: a DualShock 4 v2 (USB and Bluetooth), a DualSense (Bluetooth) and a gamepad of another brand with its own dongle. More than three, the DualSense Edge and screen readers by ear are untested; the back buttons of the Edge are not supported.
+
+Gamepads of other brands are a beta option in Settings. They get a player number, a profile and rumble, but their lights can't be set. In Xbox mode Windows passes on only buttons, sticks, triggers and rumble, so a touchpad, gyro or battery level can't be read there. If yours has a PlayStation mode, try that one.
 
 ## Privacy and safety
 
 - NyaPad makes no internet connections and has no telemetry. Links open in your browser, only when you click them.
 - It runs without admin rights. Only the two drivers need them.
-- Settings, profiles and a log stay in `%APPDATA%\NyaPad`.
+- Settings, profiles and a log stay in `%APPDATA%\NyaPad`. They hold your controllers' hardware addresses, to remember the player numbers, so look before you share these files.
 - It doesn't read or change games. Some online games may still object to virtual controllers; check the game's rules first.
 - The ViGEmBus project has ended, so the driver no longer gets updates. Download it only from the page above.
 - The installer isn't digitally signed.

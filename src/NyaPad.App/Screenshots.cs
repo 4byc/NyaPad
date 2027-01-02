@@ -18,6 +18,7 @@ static class Screenshots
         ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false), Players = [Player(1, "DualSense", false, 80)] },
         ["dua"] = Ready with { Players = [Player(1, "DualShock 4", false, 80, charging: true), Player(2, "DualSense", true, 65, pressed: true)] },
         ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65) with { Mode = OutputMode.PlayStation }, Player(3, "DualShock 4", true, null, connected: false), Player(4, "Gamepad (Xbox mode)", false, null) with { Pad = new PadInfo(4, "Gamepad (Xbox mode)", "A4", false, 0) { HasLight = false, HasMotion = false, MaybeDongle = true } }, Player(5, "DualSense Edge", true, 90, plays: false)] },
+        ["tiga"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65) with { Mode = OutputMode.PlayStation, Pad = new PadInfo(2, "DualSense", "A2", true) { HasTriggers = true } }, Player(3, "Gamepad (Xbox mode)", false, null) with { Pad = new PadInfo(3, "Gamepad (Xbox mode)", "A3", false, 0) { HasLight = false, HasMotion = false, MaybeDongle = true } }] },
         ["lain"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "Gamepad A", true, 65) with { Pad = new PadInfo(2, "Gamepad A", "A2", true, 1) }, Player(3, "Gamepad B", true, 40) with { Pad = new PadInfo(3, "Gamepad B", "A3", true, 0) { HasLight = false } }] },
         ["menunggu"] = new(EngineState.Running),
         ["terputus"] = new(EngineState.Running, WaitingForReturn: true),
@@ -62,8 +63,8 @@ static class Screenshots
                 Picture(window, Path.Combine(folder, $"tukar-{name}.png"), 1124, 731);
                 Picture(window, Path.Combine(folder, $"tukar-{name}-kecil.png"), 704, 511);
             }
-            if (name is not ("dualsense" or "lima" or "lain" or "menunggu")) continue;
-            Sample.Editing = name == "lima" ? 4 : name == "lain" ? 2 : 1;
+            if (name is not ("dualsense" or "tiga" or "lima" or "lain" or "menunggu")) continue;
+            Sample.Editing = name == "lima" ? 4 : name is "lain" or "tiga" ? 2 : 1;
             window.Open(Page.Pad);
             Picture(window, Path.Combine(folder, $"gamepad-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"gamepad-{name}-kecil.png"), 704, 611);
@@ -96,7 +97,7 @@ static class Screenshots
 
     static readonly IReadOnlyList<RunningProgram> Apps =
     [
-        .. new[] { ("TekkenGame-Win64-Shipping", "TEKKEN 7", "mspaint.exe"), ("chrome", "Google Chrome", "notepad.exe"), ("steamwebhelper", "Steam", "cmd.exe"), ("mornye", "Mornye", "") }
+        .. new[] { ("arena", "Arena", "mspaint.exe"), ("browser", "Browser", "notepad.exe"), ("launcher", "Launcher", "cmd.exe"), ("player", "Player", "") }
             .Select(a => new RunningProgram(a.Item1, a.Item2, Path.Combine(Environment.SystemDirectory, a.Item3), default) { Icon = Programs.Icon(Path.Combine(Environment.SystemDirectory, a.Item3)) }),
     ];
 
@@ -170,14 +171,14 @@ static class Screenshots
         Sample.Change(_ => new Profile());
         window.Open(Page.Profiles);
         Picture(window, Path.Combine(folder, "profil-bawaan.png"), 1124, 731);
-        foreach (var (name, game) in new[] { ("Tekken 7", "TekkenGame-Win64-Shipping"), ("Sekiro", "sekiro"), ("Desktop", null) })
+        foreach (var (name, game) in new[] { ("Fighting", "arena"), ("Adventure", "adventure"), ("Desktop", null) })
         {
             Sample.Add(name);
             if (game != null) Sample.AddGame(Sample.Active.Id, game);
         }
-        foreach (var game in (string[])["ff7rebirth_", "eldenring"]) Sample.AddGame(Sample.Set.Items[1].Id, game);
+        foreach (var game in (string[])["ringside", "knockout"]) Sample.AddGame(Sample.Set.Items[1].Id, game);
         Sample.Select(Sample.Set.Items[1].Id);
-        Sample.Follow(["TekkenGame-Win64-Shipping"]);
+        Sample.Follow(["arena"]);
         Sample.Change(p => p with { Output = OutputMode.PlayStation });
         Picture(window, Path.Combine(folder, "profil.png"), 1124, 731);
         Picture(window, Path.Combine(folder, "profil-kecil.png"), 704, 661);

@@ -16,7 +16,7 @@ static class StatusText
         _ => null,
     };
 
-    public static string Output(EngineStatus s) => s.Players.Select(p => p.Mode).Distinct().Count() > 1 ? L.T("Every player has an own mode", "Mode tiap pemain beda-beda") : Output(s.Players.Count > 0 ? s.Players[0].Mode : s.Output);
+    public static string Output(EngineStatus s) => s.Players.Select(p => p.Mode).Distinct().Count() > 1 ? L.T("Each player has its own mode", "Mode tiap pemain beda-beda") : Output(s.Players.Count > 0 ? s.Players[0].Mode : s.Output);
 
     public static string Output(OutputMode mode) => mode switch
     {

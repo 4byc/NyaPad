@@ -78,7 +78,7 @@ sealed class PadPage : IPage
         tiles.Add(mode = new Tile("Mode", faces, () => links.Control(ControlSection.General)));
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
         tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), bothSticks, () => links.Control(ControlSection.Sticks)));
-        tiles.Add(triggers = new Tile("Trigger", pulled, () => links.Control(ControlSection.Sticks)));
+        tiles.Add(triggers = new Tile(L.T("Triggers", "Trigger"), pulled, () => links.Control(ControlSection.Sticks)));
         tiles.Add(touchpad = new Tile(L.T("Touchpad", "Touchpad"), touch, () => links.Control(ControlSection.Touchpad)));
         View = Ui.Stack(header, tiles);
     }
