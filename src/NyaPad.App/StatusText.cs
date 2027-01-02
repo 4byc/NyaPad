@@ -6,6 +6,8 @@ static class StatusText
 {
     public static string RestoreHelp => L.T("Close HidHide Configuration Client if it's open, then open Settings and click Restore controller.", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu buka Pengaturan dan klik Pulihkan controller.");
 
+    public static string Link(PadInfo pad) => pad.IsBluetooth ? "Bluetooth" : pad.MaybeDongle ? L.T("Dongle or USB cable", "Dongle atau kabel USB") : "USB";
+
     public static string Output(OutputMode mode) => mode switch
     {
         OutputMode.PlayStation => L.T("Games see it as a PlayStation controller", "Terbaca di game sebagai controller PlayStation"),
@@ -39,8 +41,8 @@ static class StatusText
         { State: EngineState.Failed } => L.T("Close HidHide Configuration Client if it's open, then click Try again. Details are in the log (Settings).", "Tutup HidHide Configuration Client kalau sedang terbuka, lalu klik Coba lagi. Rinciannya ada di log (Pengaturan)."),
         { State: EngineState.Starting } => L.T("Just a moment.", "Sebentar ya."),
         { State: EngineState.Stopped } => L.T("NyaPad isn't handling your controller right now.", "Controllermu sedang tidak diatur oleh NyaPad."),
-        { Pad: { } pad } => string.Join(" · ", new[] { pad.Name, pad.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, Idle(s) }.OfType<string>()),
+        { Pad: { } pad } => string.Join(" · ", new[] { pad.Name, Link(pad), s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, Idle(s) }.OfType<string>()),
         { WaitingForReturn: true } => L.T("Reconnect within a minute and the game won't notice.", "Sambungkan lagi dalam 1 menit, gamenya tidak akan sadar."),
-        _ => L.T("Plug it in with USB, or press the PS button if it was paired over Bluetooth before.", "Colok lewat USB, atau tekan tombol PS kalau sudah pernah disambungkan lewat Bluetooth."),
+        _ => L.T("Plug it in with USB, or press the PS button if it was paired over Bluetooth before. Gamepad with its own dongle: plug the dongle in, turn the gamepad on, and allow other brands in Settings.", "Colok lewat USB, atau tekan tombol PS kalau sudah pernah disambungkan lewat Bluetooth. Gamepad dengan dongle sendiri: colok dongle-nya, nyalakan gamepadnya, lalu izinkan merek lain di Pengaturan."),
     };
 }

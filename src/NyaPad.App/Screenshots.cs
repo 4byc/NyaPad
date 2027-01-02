@@ -17,7 +17,7 @@ static class Screenshots
         ["siap"] = Ready,
         ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false), Players = [Player(1, "DualSense", false, 80)] },
         ["dua"] = Ready with { Players = [Player(1, "DualShock 4", false, 80, charging: true), Player(2, "DualSense", true, 65, pressed: true)] },
-        ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65), Player(3, "DualShock 4", true, null, connected: false), Player(4, "Nintendo Switch Pro Controller", true, 40), Player(5, "DualSense Edge", true, 90, plays: false)] },
+        ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65), Player(3, "DualShock 4", true, null, connected: false), Player(4, "Gamepad (Xbox mode)", false, null) with { Pad = new PadInfo(4, "Gamepad (Xbox mode)", "A4", false, 0) { HasLight = false, MaybeDongle = true } }, Player(5, "DualSense Edge", true, 90, plays: false)] },
         ["menunggu"] = new(EngineState.Running),
         ["terputus"] = new(EngineState.Running, WaitingForReturn: true),
         ["bentrok"] = Ready with { Conflicts = ["DS4Windows", "reWASD"], Battery = 10 },

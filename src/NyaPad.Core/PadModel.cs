@@ -14,8 +14,10 @@ public static class PadModel
         _ => null,
     };
 
-    /// <summary>Whether another maker's gamepad can be used. An Xbox controller can't: Windows gives no device for it, so NyaPad could neither
-    /// hide it nor tell it from its own virtual one. Steam's are virtual too.</summary>
+    /// <summary>Sony's own wireless dongle for the DualShock 4.</summary>
+    public static bool IsDongle(ushort vendor, ushort product) => (vendor, product) == (Sony, 0x0BA0);
+
+    /// <summary>Whether SDL can be used for another maker's gamepad. Those in Xbox mode have their own source, because SDL doesn't tell which device they are. Steam's are virtual.</summary>
     public static bool CanUse(ushort vendor, string path) => vendor is not (Microsoft or Valve) && path.StartsWith(@"\\?\hid#", StringComparison.OrdinalIgnoreCase) && !path.Contains("&ig_", StringComparison.OrdinalIgnoreCase);
 
     const ushort Microsoft = 0x045E, Valve = 0x28DE;

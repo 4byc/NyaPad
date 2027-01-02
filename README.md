@@ -20,7 +20,7 @@ Use DualShock 4 and DualSense controllers in Windows games. NyaPad hides the rea
 
 You need Windows 10 or 11 (64-bit), a DualShock 4 or DualSense, and two free drivers that are **not** included: [HidHide](https://github.com/nefarius/HidHide/releases/latest) and [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest). NyaPad's setup opens these pages for you. The steps are in [installer/README.txt](installer/README.txt) ([Bahasa Indonesia](installer/BACA-DULU.txt)).
 
-Tested on one PC with one controller (DualShock 4 v2), by USB and Bluetooth. DualSense support is still being tested; the back buttons of the Edge are not supported. Gamepads of other brands are a beta option in Settings. Xbox controllers are not handled; games use them directly.
+Tested on one PC with one controller (DualShock 4 v2), by USB and Bluetooth. DualSense support is still being tested; the back buttons of the Edge are not supported. Gamepads of other brands, also in Xbox mode or with their own dongle, are a beta option in Settings; they get a player number, a profile and rumble, but their lights can't be set.
 
 ## Privacy and safety
 

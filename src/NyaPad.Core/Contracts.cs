@@ -7,6 +7,9 @@ public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBlu
     public string? Serial { get; init; }
     public bool HasLight { get; init; } = true;
 
+    /// <summary>It may be the maker's own wireless dongle: to Windows that looks the same as a cable.</summary>
+    public bool MaybeDongle { get; init; }
+
     /// <summary>The triggers can push back.</summary>
     public bool HasTriggers { get; init; }
 }

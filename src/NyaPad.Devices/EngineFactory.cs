@@ -24,7 +24,13 @@ public static class EngineFactory
             vigem.Dispose();
             throw;
         }
-        return new EngineParts(mode => mode == OutputMode.PlayStation ? new VigemDs4Pad(vigem) : new VigemXboxPad(vigem), hider, () => new SdlPadSource(log, others), restored, ledger.DamagedCopy, new Resources(hider, vigem), new WindowsMouse());
+        return new EngineParts(mode => mode == OutputMode.PlayStation ? new VigemDs4Pad(vigem) : new VigemXboxPad(vigem), new GroupHider(hider, XusbDevice.Parts), () => Source(log, others), restored, ledger.DamagedCopy, new Resources(hider, vigem), new WindowsMouse());
+    }
+
+    static IPadSource Source(Action<string>? log, bool others)
+    {
+        var sdl = new SdlPadSource(log, others);
+        return others ? new PadSources(sdl, new XusbPadSource(() => sdl.NowNs, log)) : sdl;
     }
 
     /// <summary>Shows every controller again that NyaPad hid. Only while the engine is stopped. Returns how many.</summary>

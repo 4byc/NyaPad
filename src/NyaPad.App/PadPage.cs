@@ -111,7 +111,7 @@ sealed class PadPage : IPage
         var known = all.Players.FirstOrDefault(p => p.Number == number)?.Pad ?? s.Pad;
         title.Text = known == null ? $"P{number}" : $"P{number} · {known.Name}";
         about.Text = s.Pad is { } there
-            ? string.Join(" · ", new[] { there.IsBluetooth ? "Bluetooth" : "USB", s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, s.Charging ? L.T("Charging", "Dicas") : null, StatusText.Idle(s) }.OfType<string>())
+            ? string.Join(" · ", new[] { StatusText.Link(there), s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, s.Charging ? L.T("Charging", "Dicas") : null, StatusText.Idle(s) }.OfType<string>())
             : StatusText.Headline(s);
         shake.Show(s.Pad != null && !native);
         disconnect.Show(s.Pad is { IsBluetooth: true });
@@ -124,7 +124,7 @@ sealed class PadPage : IPage
         var kind = PadView.KindOf(known);
         light.View.Show(known?.HasLight != false);
         triggers.View.Show(kind == PadKind.DualSense);
-        touchpad.View.Show(kind != PadKind.Other || known!.Touchpads > 0);
+        touchpad.View.Show(kind is PadKind.DualShock or PadKind.DualSense || known!.Touchpads > 0);
         tiles.Wide(touchpad, kind != PadKind.DualSense);
         pad.Kind = kind;
         ShowTiles(s, native);

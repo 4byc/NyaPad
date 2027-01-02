@@ -209,7 +209,7 @@ public sealed unsafe class SdlPadSource : IPadSource
         var light = known != null || SDL_GetBooleanProperty(SDL_GetGamepadProperties(handle), "SDL.joystick.cap.rgb_led"u8, false);
         Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle))
         {
-            Serial = BluetoothAddress.Parse(SDL_GetGamepadSerial(handle))?.ToString("x12"), HasLight = light, HasTriggers = known?.StartsWith("DualSense") == true,
+            Serial = BluetoothAddress.Parse(SDL_GetGamepadSerial(handle))?.ToString("x12"), HasLight = light, MaybeDongle = !bluetooth && (known == null || PadModel.IsDongle(vendor, product)), HasTriggers = known?.StartsWith("DualSense") == true,
         });
         if (!bluetooth || known == null) return;
         asking.RemoveAll(t => t.IsCompleted);

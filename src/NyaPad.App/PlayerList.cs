@@ -139,7 +139,7 @@ sealed class PlayerList
             about.Text = nobody ? L.T("You can already open its settings", "Pengaturannya sudah bisa dibuka") : !p.Connected ? L.T("Disconnected, the number is kept for a minute", "Terputus, nomornya disimpan semenit") : string.Join(" · ", new[]
             {
                 p.Plays ? null : L.T($"No place: {OutputCard.Name(mode)} mode has {PadSession.Limit(mode)}", $"Tidak kebagian: mode {OutputCard.Name(mode)} cuma {PadSession.Limit(mode)}"),
-                p.Pad.IsBluetooth ? "Bluetooth" : "USB",
+                StatusText.Link(p.Pad),
                 p.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null,
                 p.Charging ? L.T("Charging", "Dicas") : null,
                 L.T("Profile ", "Profil ") + profiles.Of(Number).Title,

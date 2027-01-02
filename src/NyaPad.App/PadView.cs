@@ -5,7 +5,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum PadKind { DualShock, DualSense, Other }
+enum PadKind { DualShock, DualSense, Xbox, Other }
 
 /// <summary>A drawing of the controller that shows what is pressed.</summary>
 sealed class PadView : FrameworkElement
@@ -29,7 +29,7 @@ sealed class PadView : FrameworkElement
         System.Windows.Automation.AutomationProperties.SetName(this, L.T("Controller drawing", "Gambar controller"));
     }
 
-    public static PadKind KindOf(PadInfo? pad) => pad == null || pad.Name.StartsWith("DualShock") ? PadKind.DualShock : pad.Name.StartsWith("DualSense") ? PadKind.DualSense : PadKind.Other;
+    public static PadKind KindOf(PadInfo? pad) => pad == null || pad.Name.StartsWith("DualShock") ? PadKind.DualShock : pad.Name.StartsWith("DualSense") ? PadKind.DualSense : pad.Name.Contains("Xbox") ? PadKind.Xbox : PadKind.Other;
 
     public PadKind Kind
     {
@@ -79,7 +79,7 @@ sealed class PadView : FrameworkElement
             dc.DrawRoundedRectangle(Fill(PadButtons.Share), Line, new Rect(133, 70, 8, 17), 4, 4);
             dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(299, 70, 8, 17), 4, 4);
         }
-        else if (kind == PadKind.Other)
+        else if (kind is PadKind.Other or PadKind.Xbox)
         {
             dc.DrawEllipse(Fill(PadButtons.Share), Line, new Point(190, 112), 8, 8);
             dc.DrawEllipse(Fill(PadButtons.Options), Line, new Point(250, 112), 8, 8);
@@ -94,23 +94,36 @@ sealed class PadView : FrameworkElement
         }
 
         // D-pad around (98, 122)
+        var xbox = kind == PadKind.Xbox; // there the D-pad and the left stick are the other way around
+        if (xbox) dc.PushTransform(new MatrixTransform(0.8, 0, 0, 0.8, 160 - 98 * 0.8, 174 - 122 * 0.8));
         Arrow(dc, 0, PadButtons.Up);
         Arrow(dc, 90, PadButtons.Right);
         Arrow(dc, 180, PadButtons.Down);
         Arrow(dc, 270, PadButtons.Left);
+        if (xbox) dc.Pop();
 
         // Face buttons around (342, 122)
-        var triangle = Face(dc, new Point(342, 96), PadButtons.Triangle);
-        dc.DrawGeometry(null, triangle, Parse("M 342,90 L 348,100 L 336,100 Z"));
-        var circle = Face(dc, new Point(368, 122), PadButtons.Circle);
-        dc.DrawEllipse(null, circle, new Point(368, 122), 5.5, 5.5);
-        var cross = Face(dc, new Point(342, 148), PadButtons.Cross);
-        dc.DrawLine(cross, new Point(337.5, 143.5), new Point(346.5, 152.5));
-        dc.DrawLine(cross, new Point(346.5, 143.5), new Point(337.5, 152.5));
-        var square = Face(dc, new Point(316, 122), PadButtons.Square);
-        dc.DrawRectangle(null, square, new Rect(311, 117, 10, 10));
+        if (xbox)
+        {
+            Letter(dc, new Point(342, 96), PadButtons.Triangle, "Y");
+            Letter(dc, new Point(368, 122), PadButtons.Circle, "B");
+            Letter(dc, new Point(342, 148), PadButtons.Cross, "A");
+            Letter(dc, new Point(316, 122), PadButtons.Square, "X");
+        }
+        else
+        {
+            var triangle = Face(dc, new Point(342, 96), PadButtons.Triangle);
+            dc.DrawGeometry(null, triangle, Parse("M 342,90 L 348,100 L 336,100 Z"));
+            var circle = Face(dc, new Point(368, 122), PadButtons.Circle);
+            dc.DrawEllipse(null, circle, new Point(368, 122), 5.5, 5.5);
+            var cross = Face(dc, new Point(342, 148), PadButtons.Cross);
+            dc.DrawLine(cross, new Point(337.5, 143.5), new Point(346.5, 152.5));
+            dc.DrawLine(cross, new Point(346.5, 143.5), new Point(337.5, 152.5));
+            var square = Face(dc, new Point(316, 122), PadButtons.Square);
+            dc.DrawRectangle(null, square, new Rect(311, 117, 10, 10));
+        }
 
-        Stick(dc, new Point(160, 176), state.LeftX, state.LeftY, PadButtons.L3);
+        Stick(dc, xbox ? new Point(98, 122) : new Point(160, 176), state.LeftX, state.LeftY, PadButtons.L3);
         Stick(dc, new Point(280, 176), state.RightX, state.RightY, PadButtons.R3);
         dc.DrawEllipse(Fill(PadButtons.PS), Line, new Point(220, 164), 9, 9);
 
@@ -126,6 +139,12 @@ sealed class PadView : FrameworkElement
     {
         dc.DrawEllipse(Fill(b), Line, at, 13, 13);
         return On(b) ? LitSymbol : SymbolLine;
+    }
+
+    void Letter(DrawingContext dc, Point at, PadButtons b, string letter)
+    {
+        Face(dc, at, b);
+        Text(dc, letter, new Rect(at.X - 13, at.Y - 13, 26, 26), On(b) ? Theme.OnAccent : Theme.Text);
     }
 
     void Arrow(DrawingContext dc, double angle, PadButtons b)
