@@ -8,6 +8,16 @@ static class StatusText
 
     public static string Link(PadInfo pad) => pad.IsBluetooth ? "Bluetooth" : pad.MaybeDongle ? L.T("Dongle or USB cable", "Dongle atau kabel USB") : "USB";
 
+    /// <summary>Whether it has a touchpad, for controllers where that isn't plain. Xbox mode never tells, so it says nothing about the gamepad itself.</summary>
+    public static string? Touchpad(PadInfo pad) => PadView.KindOf(pad) switch
+    {
+        PadKind.Other => pad.HasTouchpad ? "Touchpad" : L.T("No touchpad", "Tanpa touchpad"),
+        PadKind.Xbox => L.T("Touchpad not available in this mode", "Touchpad tidak terbaca di mode ini"),
+        _ => null,
+    };
+
+    public static string Output(EngineStatus s) => s.Players.Select(p => p.Mode).Distinct().Count() > 1 ? L.T("Every player has an own mode", "Mode tiap pemain beda-beda") : Output(s.Players.Count > 0 ? s.Players[0].Mode : s.Output);
+
     public static string Output(OutputMode mode) => mode switch
     {
         OutputMode.PlayStation => L.T("Games see it as a PlayStation controller", "Terbaca di game sebagai controller PlayStation"),

@@ -31,6 +31,17 @@ sealed class PadView : FrameworkElement
 
     public static PadKind KindOf(PadInfo? pad) => pad == null || pad.Name.StartsWith("DualShock") ? PadKind.DualShock : pad.Name.StartsWith("DualSense") ? PadKind.DualSense : pad.Name.Contains("Xbox") ? PadKind.Xbox : PadKind.Other;
 
+    bool touchpad = true;
+
+    /// <summary>The drawing for this controller; null is a DualShock 4.</summary>
+    public void For(PadInfo? pad)
+    {
+        Kind = KindOf(pad);
+        if (touchpad == (pad?.HasTouchpad ?? true)) return;
+        touchpad = !touchpad;
+        InvalidateVisual();
+    }
+
     public PadKind Kind
     {
         get => kind;
@@ -81,8 +92,9 @@ sealed class PadView : FrameworkElement
         }
         else if (kind is PadKind.Other or PadKind.Xbox)
         {
-            dc.DrawEllipse(Fill(PadButtons.Share), Line, new Point(190, 112), 8, 8);
-            dc.DrawEllipse(Fill(PadButtons.Options), Line, new Point(250, 112), 8, 8);
+            if (touchpad) dc.DrawRoundedRectangle(Fill(PadButtons.Touchpad), Line, new Rect(176, 72, 88, 52), 10, 10);
+            dc.DrawEllipse(Fill(PadButtons.Share), Line, new Point(touchpad ? 160 : 190, touchpad ? 86 : 112), 8, 8);
+            dc.DrawEllipse(Fill(PadButtons.Options), Line, new Point(touchpad ? 280 : 250, touchpad ? 86 : 112), 8, 8);
         }
         else
         {

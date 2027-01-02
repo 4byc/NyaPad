@@ -633,9 +633,27 @@ public sealed class PadEngineTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => submitted.Any(x => x.Buttons == 0x2000), 2000));
         source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Cross }));
         Assert.True(SpinWait.SpinUntil(() => submitted.Any(x => x.Buttons == 0x1000), 2000));
-        Assert.Equal(OutputMode.Xbox, engine.Status.Output); // the mode is for everyone
+        Wait(s => s.Players is [{ Mode: OutputMode.Xbox }, { Mode: OutputMode.PlayStation }]);
+        Assert.Equal(OutputMode.PlayStation, engine.Status.For(2).Output);
         engine.SetNumber(2, 1); // the profile belongs to the number
         Assert.True(SpinWait.SpinUntil(() => source.Triggers.Contains((1u, own.Triggers)) && source.Triggers.Contains((2u, TriggerSettings.Off)), 2000));
+    }
+
+    [Fact]
+    public void Nothing_is_sent_to_a_player_in_original_mode()
+    {
+        engine.Start();
+        engine.PlayerProfiles = new Dictionary<int, Profile> { [2] = new() { Output = OutputMode.Native, Triggers = new() { Left = TriggerMode.Heavy } } };
+        source.Do(s => s.Connect(Pad));
+        source.Do(s => s.Connect(Pad2 with { HasTriggers = true }));
+        Wait(s => s.Players is [_, { Mode: OutputMode.Native }]);
+        Thread.Sleep(150);
+        Assert.Contains(source.Lights, l => l.Item1 == 1);
+        Assert.DoesNotContain(source.Lights, l => l.Item1 == 2);
+        Assert.Empty(source.Triggers);
+        engine.PlayerProfiles = new Dictionary<int, Profile>();
+        Wait(s => s.Players is [_, { Mode: OutputMode.Xbox }]);
+        Assert.True(SpinWait.SpinUntil(() => source.Lights.Any(l => l.Item1 == 2), 2000));
     }
 
     [Fact]

@@ -6,6 +6,8 @@ public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBlu
     /// <summary>The same over USB and Bluetooth, or null if the controller doesn't tell.</summary>
     public string? Serial { get; init; }
     public bool HasLight { get; init; } = true;
+    public bool HasMotion { get; init; } = true;
+    public bool HasTouchpad => Touchpads > 0;
 
     /// <summary>It may be the maker's own wireless dongle: to Windows that looks the same as a cable.</summary>
     public bool MaybeDongle { get; init; }

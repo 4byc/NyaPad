@@ -74,7 +74,7 @@ sealed class HomePage : IPage
             Motion.Hop(nya);
         }
         say.Text = NyaMood.Say(s);
-        headline.Text = s.Pad != null ? StatusText.Output(s.Output) : $"{StatusText.Headline(s)}. {StatusText.Detail(s)}";
+        headline.Text = s.Pad != null ? StatusText.Output(s) : $"{StatusText.Headline(s)}. {StatusText.Detail(s)}";
 
         (string Label, Action Run)? button = s.State switch
         {

@@ -67,12 +67,12 @@ sealed class LightPage
 
     public void Show(EngineStatus s)
     {
-        var native = profile.Current.Output == OutputMode.Native;
+        var native = profile.Edited.Profile.Output == OutputMode.Native;
         settings.Enable(!native);
         notUsed.Show(native);
         var light = profile.Edited.Profile.Light;
         if (light != shown) Fill(light);
-        pad.Kind = PadView.KindOf(s.Pad);
+        pad.For(s.Pad);
         // Without a controller the drawing still shows what the light would do
         pad.Show(s.Input, s.Pad != null ? s.Light : LightEffect.At(light, clock.Elapsed, null, false));
     }

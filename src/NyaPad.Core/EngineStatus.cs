@@ -41,10 +41,10 @@ public sealed record EngineStatus(
     {
         var player = Players.FirstOrDefault(p => p.Number == number);
         if (player == null && number <= 1 && Pad == null) return this;
-        if (player is { Connected: true } && player.Pad.Id == Pad?.Id) return this;
+        if (player is { Connected: true } && player.Pad.Id == Pad?.Id) return Output == player.Mode ? this : this with { Output = player.Mode };
         return player is { Connected: true }
-            ? this with { Pad = player.Pad, Battery = player.Battery, Charging = player.Charging, IdleLeft = null, WaitingForReturn = false }
-            : this with { Pad = null, Battery = null, Charging = false, IdleLeft = null, WaitingForReturn = player != null, Input = default };
+            ? this with { Pad = player.Pad, Battery = player.Battery, Charging = player.Charging, IdleLeft = null, WaitingForReturn = false, Output = player.Mode }
+            : this with { Pad = null, Battery = null, Charging = false, IdleLeft = null, WaitingForReturn = player != null, Input = default, Output = player?.Mode ?? Output };
     }
 
     /// <summary>The conflicts worth a warning all the time.</summary>
@@ -64,4 +64,4 @@ public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan
 /// <summary>One line in the list of controllers. Pad is the last one seen while Connected is false.</summary>
 /// <param name="Plays">False when the mode has no place left for this controller.</param>
 /// <param name="Pressed">A button is down right now.</param>
-public sealed record PlayerStatus(int Number, PadInfo Pad, bool Connected, bool Plays, int? Battery = null, bool Charging = false, bool Pressed = false);
+public sealed record PlayerStatus(int Number, PadInfo Pad, bool Connected, bool Plays, int? Battery = null, bool Charging = false, bool Pressed = false, OutputMode Mode = OutputMode.Xbox);

@@ -53,7 +53,7 @@ sealed class PlayerList
                 tree.Children.Add(row.View);
             }
         }
-        foreach (var (row, p) in rows.Zip(players)) row.Show(p, s.Output, links.Color(p.Number), links.Profiles);
+        foreach (var (row, p) in rows.Zip(players)) row.Show(p, links.Color(p.Number), links.Profiles);
     }
 
     static readonly PlayerStatus[] Nobody = [new(1, new PadInfo(uint.MaxValue, "", "", false), false, true)];
@@ -130,18 +130,21 @@ sealed class PlayerList
             return i < Colors.Length ? Colors[i].Color : null;
         }
 
-        public void Show(PlayerStatus p, OutputMode mode, Rgb? own, ProfileKeeper profiles)
+        public void Show(PlayerStatus p, Rgb? own, ProfileKeeper profiles)
         {
+            var mode = p.Mode;
             var nobody = p.Pad.Id == uint.MaxValue;
             name.Text = nobody ? L.T("Waiting for a controller", "Menunggu controller") : p.Pad.Name;
-            drawing.Kind = PadView.KindOf(p.Pad.Name == "" ? null : p.Pad);
+            drawing.For(nobody ? null : p.Pad);
             drawing.Show(default, p.Connected && p.Pad.HasLight && mode != OutputMode.Native ? own ?? profiles.Of(Number).Profile.Light.Color : default);
             about.Text = nobody ? L.T("You can already open its settings", "Pengaturannya sudah bisa dibuka") : !p.Connected ? L.T("Disconnected, the number is kept for a minute", "Terputus, nomornya disimpan semenit") : string.Join(" · ", new[]
             {
                 p.Plays ? null : L.T($"No place: {OutputCard.Name(mode)} mode has {PadSession.Limit(mode)}", $"Tidak kebagian: mode {OutputCard.Name(mode)} cuma {PadSession.Limit(mode)}"),
                 StatusText.Link(p.Pad),
+                StatusText.Touchpad(p.Pad),
                 p.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null,
                 p.Charging ? L.T("Charging", "Dicas") : null,
+                L.T($"{OutputCard.Name(mode)} mode", $"Mode {OutputCard.Name(mode)}"),
                 L.T("Profile ", "Profil ") + profiles.Of(Number).Title,
             }.OfType<string>());
             about.Foreground = p.Plays ? Theme.Muted : Theme.Warn;

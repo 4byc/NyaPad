@@ -106,12 +106,12 @@ sealed class PadPage : IPage
     {
         var number = profile.Editing;
         var s = all.For(number);
-        var native = profile.Current.Output == OutputMode.Native;
+        var native = profile.Edited.Profile.Output == OutputMode.Native;
         connected = s.Pad?.Id;
         var known = all.Players.FirstOrDefault(p => p.Number == number)?.Pad ?? s.Pad;
         title.Text = known == null ? $"P{number}" : $"P{number} · {known.Name}";
         about.Text = s.Pad is { } there
-            ? string.Join(" · ", new[] { StatusText.Link(there), s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, s.Charging ? L.T("Charging", "Dicas") : null, StatusText.Idle(s) }.OfType<string>())
+            ? string.Join(" · ", new[] { StatusText.Link(there), StatusText.Touchpad(there), s.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null, s.Charging ? L.T("Charging", "Dicas") : null, StatusText.Idle(s) }.OfType<string>())
             : StatusText.Headline(s);
         shake.Show(s.Pad != null && !native);
         disconnect.Show(s.Pad is { IsBluetooth: true });
@@ -119,14 +119,13 @@ sealed class PadPage : IPage
         filling = true;
         picker!.SelectedIndex = Array.IndexOf(choices, number == 1 ? profile.Active.Id : profile.HasOwn(number) ? profile.Of(number).Id : null);
         filling = false;
-        picker.Show(number == 1 || !native);
 
         var kind = PadView.KindOf(known);
         light.View.Show(known?.HasLight != false);
         triggers.View.Show(kind == PadKind.DualSense);
-        touchpad.View.Show(kind is PadKind.DualShock or PadKind.DualSense || known!.Touchpads > 0);
+        touchpad.View.Show(known?.HasTouchpad ?? true);
         tiles.Wide(touchpad, kind != PadKind.DualSense);
-        pad.Kind = kind;
+        pad.For(known);
         ShowTiles(s, native);
     }
 
@@ -140,7 +139,7 @@ sealed class PadPage : IPage
         light.Value = native ? L.T("Set by the game", "Diatur game") : $"{LightPage.Name(p.Light.Mode)} · {p.Light.Brightness}%";
         lightPicture.Show((s.Pad != null ? s.Light : LightEffect.At(p.Light, clock.Elapsed, null, false), glow));
 
-        var output = profile.Current.Output; // the same for all players
+        var output = p.Output;
         mode.Value = OutputCard.Name(output) + " · " + L.T($"Rumble {p.Rumble}%", $"Getaran {p.Rumble}%");
         faces.Show((s.Input.Buttons & Faces, output == OutputMode.Xbox));
 

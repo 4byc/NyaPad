@@ -29,11 +29,22 @@ sealed class Tabs
         bar.PreviewMouseWheel += (_, e) =>
         {
             e.Handled = true;
-            Open(Math.Clamp(Current - Math.Sign(e.Delta), 0, tabs.Length - 1));
+            var step = -Math.Sign(e.Delta);
+            var next = Current + step;
+            while (next >= 0 && next < tabs.Length && tabs[next].Button.Visibility != Visibility.Visible) next += step;
+            if (step != 0 && next >= 0 && next < tabs.Length) Open(next);
         };
         Bar = bar;
         host.Content = tabs[0].Content;
         tabs[0].Button.IsChecked = true;
+    }
+
+    /// <summary>For a section this controller has nothing for.</summary>
+    public void Show(int tab, bool visible, string? name = null)
+    {
+        tabs[tab].Button.Show(visible);
+        if (name != null) tabs[tab].Button.Content = name;
+        if (!visible && Current == tab) Open(0);
     }
 
     public void Open(int next)

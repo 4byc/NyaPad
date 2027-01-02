@@ -24,6 +24,7 @@ sealed class TouchCard
     readonly TextBlock touchText = Ui.T("", fg: Theme.Muted), gyroText = Ui.T("", fg: Theme.Muted);
     readonly ComboBox click;
     readonly DockPanel touchRow, gyroRow, clickRow;
+    readonly Border touchCard, motionCard;
     TouchpadSettings shown = new();
 
     public FrameworkElement View { get; }
@@ -65,7 +66,7 @@ sealed class TouchCard
         touchRow = Ui.Row(L.T("Speed", "Kecepatan"), touchSpeed, touchText);
         gyroRow = Ui.Row(L.T("Speed", "Kecepatan"), gyroSpeed, gyroText);
 
-        View = new Columns(Ui.Card(Ui.Stack(
+        touchCard = Ui.Card(Ui.Stack(
             Ui.T("Touchpad", 15, bold: true),
             Ui.Row(L.T("Click areas", "Area klik"), Ui.Wrap(layouts)),
             pad,
@@ -73,11 +74,20 @@ sealed class TouchCard
             hint,
             slide,
             tap,
-            touchRow)), Ui.Card(Ui.Stack(
+            touchRow));
+        motionCard = Ui.Card(Ui.Stack(
             Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true),
             Ui.Row(L.T("Aim mouse", "Arahkan mouse"), Ui.Wrap(gyros)),
             gyroRow,
-            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10))));
+            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10)));
+        View = new Columns(touchCard, motionCard);
+    }
+
+    /// <summary>Only what the controller has.</summary>
+    public void Has(bool touchpad, bool motion)
+    {
+        touchCard.Show(touchpad);
+        motionCard.Show(motion);
     }
 
     public void Show(EngineStatus s)

@@ -14,7 +14,7 @@ sealed class Columns : Panel
         Children.Add(right);
     }
 
-    static double Part(double width) => width >= Enough ? (width - Gap) / 2 : width;
+    double Part(double width) => width >= Enough && Children.Cast<UIElement>().All(c => c.Visibility != Visibility.Collapsed) ? (width - Gap) / 2 : width;
 
     protected override Size MeasureOverride(Size room)
     {
@@ -28,6 +28,7 @@ sealed class Columns : Panel
         double x = 0, y = 0, width = Part(size.Width);
         foreach (UIElement c in Children)
         {
+            if (c.Visibility == Visibility.Collapsed) continue;
             c.Arrange(new Rect(x, y, width, c.DesiredSize.Height));
             if (size.Width >= Enough) x += width + Gap;
             else y += c.DesiredSize.Height;

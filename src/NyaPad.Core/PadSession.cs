@@ -1,10 +1,10 @@
 namespace NyaPad.Core;
 
 /// <summary>One player: the controller in use, or null while waiting for it to return. Plays is false when the mode has no place left.</summary>
-public readonly record struct Player(int Number, uint? Active, bool Plays, PadInfo Pad);
+public readonly record struct Player(int Number, uint? Active, bool Plays, PadInfo Pad, OutputMode Mode);
 
 /// <summary>
-/// Gives every real controller its own virtual one, or leaves them to games in native mode. A controller that is there twice (paired over Bluetooth
+/// Gives every real controller its own virtual one, or leaves it to games in native mode. Every player can have another mode. A controller that is there twice (paired over Bluetooth
 /// and then plugged in) is one player: the first connection is used, the other is a spare.
 /// Use from one thread. Only the virtual controllers' rumble may arrive on another.
 /// </summary>
@@ -46,17 +46,25 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
 
     readonly List<Slot> slots = []; // by number
     readonly List<string> hidden = [];
+    IReadOnlyDictionary<int, OutputMode> own = new Dictionary<int, OutputMode>();
 
     /// <summary>How many virtual controllers games can use. Windows has four places for Xbox controllers.</summary>
     public static int Limit(OutputMode mode) => mode switch { OutputMode.Xbox => 4, OutputMode.PlayStation => 8, _ => int.MaxValue };
 
     /// <summary>The first player that is connected. Only this one moves the mouse.</summary>
     public uint? ActiveId => slots.Find(s => s.Connected.Count > 0)?.Connected[0].Id;
+
+    /// <summary>The mode of players that don't have their own.</summary>
     public OutputMode Mode { get; private set; } = mode;
     public bool HasVirtualPad => slots.Exists(s => s.Virtual != null);
 
     public IEnumerable<Player> Players =>
-        slots.Select(s => new Player(s.Number, s.Connected.Count > 0 ? s.Connected[0].Id : null, s.Number <= Limit(Mode), s.Last));
+        slots.Select(s => new Player(s.Number, s.Connected.Count > 0 ? s.Connected[0].Id : null, s.Virtual != null || HasPlace(ModeOf(s.Number)), s.Last, ModeOf(s.Number)));
+
+    OutputMode ModeOf(int number) => own.TryGetValue(number, out var m) ? m : Mode;
+
+    // Who has a place keeps it, so a returning player with a lower number takes it from nobody
+    bool HasPlace(OutputMode m) => slots.Count(s => s.Virtual != null && ModeOf(s.Number) == m) < Limit(m);
 
     /// <summary>Controller id, large motor, small motor. Raised from <see cref="Tick"/>.</summary>
     public event Action<uint, byte, byte>? RumbleRequested;
@@ -66,41 +74,63 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
     /// <summary>Whether this connection is the one its player uses.</summary>
     public bool IsActive(uint id) => slots.Exists(s => s.Connected.Count > 0 && s.Connected[0].Id == id);
 
-    /// <summary>Changes what games see. When hiding or showing the real controllers fails, the old mode stays.</summary>
+    /// <summary>Changes what games see, for everyone without an own mode.</summary>
     /// <exception cref="HideFailedException"/>
-    public void SetMode(OutputMode next)
+    public void SetMode(OutputMode next) => SetModes(next, own);
+
+    /// <summary>Changes what games see. Players whose mode stays keep their virtual controller. When hiding or showing a real controller fails, all old modes stay.</summary>
+    /// <param name="next">For everyone without an own mode.</param>
+    /// <param name="nextOwn">Own modes by player number.</param>
+    /// <exception cref="HideFailedException"/>
+    public void SetModes(OutputMode next, IReadOnlyDictionary<int, OutputMode> nextOwn)
     {
-        if (next == Mode) return;
-        if (Mode == OutputMode.Native) HideConnected();
-        foreach (var s in slots) s.Remove(); // before the real ones show: a game must never see both
-        if (next == OutputMode.Native) ShowHidden();
-        Mode = next;
+        OutputMode Next(Slot s) => nextOwn.TryGetValue(s.Number, out var m) ? m : next;
+        var changed = slots.Where(s => Next(s) != ModeOf(s.Number)).ToList();
+        if (changed.Count > 0)
+        {
+            var kept = slots.Where(s => Next(s) != OutputMode.Native).SelectMany(s => s.Connected.Append(s.Last)).Select(p => p.InstanceId).ToHashSet();
+            try
+            {
+                Switch(
+                    hide: changed.Where(s => Next(s) != OutputMode.Native).SelectMany(Ids),
+                    show: changed.Exists(s => Next(s) == OutputMode.Native) ? hidden.Where(id => !kept.Contains(id)) : [],
+                    between: () => changed.ForEach(s => s.Remove())); // before the real ones show: a game must never see both
+            }
+            catch (HideFailedException)
+            {
+                EnsureVirtualPads();
+                throw;
+            }
+        }
+        (Mode, own) = (next, nextOwn);
         EnsureVirtualPads();
     }
 
-    void HideConnected()
-    {
-        try
-        {
-            foreach (var pad in Connected) Hide(pad.InstanceId);
-        }
-        catch (Exception e)
-        {
-            foreach (var id in hidden.ToArray()) Show(id);
-            throw new HideFailedException(e.Message, e);
-        }
-    }
+    static IEnumerable<string> Ids(Slot s) => s.Connected.Select(p => p.InstanceId);
 
-    void ShowHidden()
+    // All of it or nothing
+    void Switch(IEnumerable<string> hide, IEnumerable<string> show, Action between)
     {
+        List<string> nowHidden = [], nowShown = [];
+        var (toHide, toShow) = (hide.Except(hidden).ToArray(), show.Intersect(hidden).ToArray());
         try
         {
-            foreach (var id in hidden.ToArray()) Show(id);
+            foreach (var id in toHide)
+            {
+                Hide(id);
+                nowHidden.Add(id);
+            }
+            between();
+            foreach (var id in toShow)
+            {
+                Show(id);
+                nowShown.Add(id);
+            }
         }
         catch (Exception e)
         {
-            foreach (var pad in Connected) Hide(pad.InstanceId);
-            EnsureVirtualPads();
+            foreach (var id in nowHidden) Show(id);
+            foreach (var id in nowShown) Hide(id);
             throw new HideFailedException(e.Message, e);
         }
     }
@@ -121,17 +151,20 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
     // In the order of the players, because games number controllers in the order they appear
     void EnsureVirtualPads()
     {
-        if (Mode == OutputMode.Native) return;
         foreach (var s in slots)
-            if (s.Virtual == null && s.Connected.Count > 0 && s.Number <= Limit(Mode)) s.Create(() => createPad(Mode));
+        {
+            var m = ModeOf(s.Number);
+            if (m != OutputMode.Native && s.Virtual == null && s.Connected.Count > 0 && HasPlace(m)) s.Create(() => createPad(m));
+        }
     }
 
     public void OnConnected(PadInfo pad)
     {
-        // Hide first: a game must never see the real and the virtual controller at the same time.
-        if (Mode != OutputMode.Native) Hide(pad.InstanceId);
         // Its own number, or with nobody left to play the one that is waiting: the battery ran out and another controller takes over
         var slot = slots.Find(s => s.Is(pad)) ?? (Connected.Any() ? null : slots.FirstOrDefault());
+        // Hide first: a game must never see the real and the virtual controller at the same time.
+        if (ModeOf(slot?.Number ?? FreeNumber()) != OutputMode.Native) Hide(pad.InstanceId);
+        else if (hidden.Contains(pad.InstanceId)) Show(pad.InstanceId);
         if (slot == null) slots.Insert(slots.Count(s => s.Number < FreeNumber()), slot = new Slot(FreeNumber(), pad));
         slot.Connected.Add(pad);
         slot.Last = slot.Connected[0];
@@ -166,14 +199,17 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
         {
             s.Remove();
             slots.Remove(s);
-            MoveUp();
+            EnsureVirtualPads(); // one that had no place gets this one
         }
     }
 
-    /// <summary>Gives a player the number of another one, who gets this one. The virtual controllers stay, so the game notices nothing but the swap.</summary>
+    /// <summary>Gives a player the number of another one, who gets this one. The virtual controllers stay, so the game notices nothing but the swap. The mode belongs to the number.</summary>
+    /// <exception cref="HideFailedException"/>
     public bool Swap(int number, int other)
     {
         if (number == other || slots.Find(s => s.Number == number) is not { } a || slots.Find(s => s.Number == other) is not { } b) return false;
+        if (ModeOf(number) is var modeA && ModeOf(other) is var modeB && (modeA == OutputMode.Native) != (modeB == OutputMode.Native))
+            Switch(hide: Ids(modeA == OutputMode.Native ? a : b), show: Ids(modeA == OutputMode.Native ? b : a), between: () => (modeA == OutputMode.Native ? a : b).Virtual?.Submit(default));
         foreach (var s in (Slot[])[a, b])
         {
             s.Virtual?.Submit(default); // a held button must not stay pressed for the other player
@@ -184,15 +220,6 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
         (a.LostAt, b.LostAt) = (b.LostAt, a.LostAt);
         EnsureVirtualPads();
         return true;
-    }
-
-    // A controller that had no place gets the one that is free now
-    void MoveUp()
-    {
-        if (slots.Find(s => s.Number > Limit(Mode)) is not { } next || FreeNumber() is var free && free > Limit(Mode)) return;
-        next.Number = free;
-        slots.Sort((a, b) => a.Number.CompareTo(b.Number));
-        EnsureVirtualPads();
     }
 
     public void Dispose()

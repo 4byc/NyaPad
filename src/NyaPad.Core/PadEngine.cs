@@ -58,7 +58,7 @@ public sealed class PadEngine(
     /// <summary>The light color of a player, by number. The others have the color of the profile.</summary>
     public IReadOnlyDictionary<int, Rgb> PlayerColors { get => playerColors; set => playerColors = value; }
 
-    /// <summary>Profiles of players that have their own one, by number. The others use <see cref="Profile"/>. The mode is always that of <see cref="Profile"/>. Replace it as a whole.</summary>
+    /// <summary>Profiles of players that have their own one, by number, with their own mode. The others use <see cref="Profile"/>. Replace it as a whole.</summary>
     public IReadOnlyDictionary<int, Profile> PlayerProfiles { get => playerProfiles; set => playerProfiles = value; }
 
     /// <summary>The player whose input, light and delay are in <see cref="Status"/>. 1 is the first connected one.</summary>
@@ -78,6 +78,7 @@ public sealed class PadEngine(
     {
         public readonly PadInfo Pad = pad;
         public Profile Profile = profile; // of the player it is
+        public OutputMode Mode = profile.Output; // what games see now
         public readonly IdleWatch Watch = new(now);
         public TouchClick Click = new();
         public PadState Input;
@@ -153,18 +154,18 @@ public sealed class PadEngine(
 
         void RumbleAsAsked(Live l)
         {
-            if (session.Mode != OutputMode.Native) Rumble(l, l.Asked?.Large ?? 0, l.Asked?.Small ?? 0);
+            if (l.Mode != OutputMode.Native) Rumble(l, l.Asked?.Large ?? 0, l.Asked?.Small ?? 0);
         }
 
         void ShowLight()
         {
             nextLight = clock.Elapsed + LightInterval;
-            if (session.Mode == OutputMode.Native) return;
             var several = session.Players.Count() > 1;
             foreach (var player in session.Players)
             {
                 if (player.Active is not { } id) continue;
                 var l = pads[id];
+                if (l.Mode == OutputMode.Native) continue;
                 var light = l.Profile.Light;
                 if (several && playerColors.TryGetValue(player.Number, out var own)) light = light with { Color = own, Mode = light.Mode == LightMode.Rainbow ? LightMode.Solid : light.Mode };
                 var color = LightEffect.At(light, clock.Elapsed, l.Battery, l.Charging);
@@ -178,7 +179,7 @@ public sealed class PadEngine(
         // Sends what is pressed on a controller to the game, and the first player's touches to the mouse
         void Send(Live l)
         {
-            if (session.Mode == OutputMode.Native) return; // games read the controller themselves
+            if (l.Mode == OutputMode.Native) return; // games read the controller themselves
             var (p, state) = (l.Profile, l.Input);
             var touch = l.Click.Update(state, p.Touchpad, clock.Elapsed);
             session.OnState(l.Pad.Id, ProfileMapper.Map(state, p, touch));
@@ -197,7 +198,7 @@ public sealed class PadEngine(
         {
             foreach (var l in pads.Values)
             {
-                var wanted = session.Mode == OutputMode.Native ? TriggerSettings.Off : l.Profile.Triggers;
+                var wanted = l.Mode == OutputMode.Native ? TriggerSettings.Off : l.Profile.Triggers;
                 if (!l.Pad.HasTriggers || l.SentTriggers == wanted) continue;
                 l.SentTriggers = wanted;
                 source.SetTriggers(l.Pad.Id, wanted);
@@ -208,42 +209,50 @@ public sealed class PadEngine(
         void ShowMotion()
         {
             if (session.ActiveId is not { } id) return;
-            var on = pads[id].Profile.Gyro.Mode != GyroMode.Off && session.Mode != OutputMode.Native;
+            var on = pads[id].Profile.Gyro.Mode != GyroMode.Off && pads[id].Mode != OutputMode.Native;
+            if (sentMotion is { On: true } old && old.Pad != id)
+            {
+                if (pads.ContainsKey(old.Pad)) source.SetMotion(old.Pad, false); // another player is the first one now
+                sentMotion = null;
+            }
             if (sentMotion == (id, on) || (sentMotion?.Pad != id && !on)) return;
-            if (sentMotion is { On: true } old && old.Pad != id && pads.ContainsKey(old.Pad)) source.SetMotion(old.Pad, false); // another player is the first one now
             sentMotion = (id, on);
             source.SetMotion(id, on);
         }
 
-        void ChangeMode(OutputMode next)
+        void ChangeModes(Profile main, IReadOnlyDictionary<int, Profile> own)
         {
-            // The game loses its controller, so its "stop" would never arrive
-            foreach (var l in Active())
+            var modes = own.ToDictionary(p => p.Key, p => p.Value.Output);
+            OutputMode Next(int number) => modes.TryGetValue(number, out var m) ? m : main.Output;
+            var changed = session.Players.Where(p => p.Mode != Next(p.Number)).ToList();
+            var all = session.Mode != main.Output;
+            foreach (var p in changed)
             {
-                l.Asked = null;
-                source.Rumble(l.Pad.Id, 0, 0);
+                if (p.Active is not { } id) continue;
+                // The game loses its controller, so its "stop" would never arrive
+                pads[id].Asked = null;
+                source.Rumble(id, 0, 0);
+                if (Next(p.Number) != OutputMode.Native || id != session.ActiveId) continue;
+                // Nothing of ours may stay on in the controller or the mouse
+                mouse.Hold(MouseButtons.None);
+                mouse.Reset();
+                source.SetMotion(id, false);
+                sentMotion = null;
             }
             try
             {
-                if (next == OutputMode.Native)
-                {
-                    // Nothing of ours may stay on in the controller or the mouse
-                    mouse.Hold(MouseButtons.None);
-                    mouse.Reset();
-                    if (session.ActiveId is { } id) source.SetMotion(id, false);
-                    sentMotion = null;
-                    foreach (var l in pads.Values) l.SentLight = null;
-                }
-                session.SetMode(next);
-                ShowTriggers();
-                status = status with { Output = session.Mode, Problem = lasting };
-                log?.Invoke($"Output: {next}");
+                session.SetModes(main.Output, modes);
+                if (all || changed.Count > 0) status = status with { Output = session.Mode, Problem = lasting };
+                if (all) log?.Invoke($"Output: {main.Output}");
+                foreach (var p in changed.Where(p => modes.ContainsKey(p.Number))) log?.Invoke($"Output of player {p.Number}: {Next(p.Number)}");
             }
             catch (HideFailedException e)
             {
-                log?.Invoke($"Output {next}: {e}");
+                log?.Invoke($"Output {main.Output}: {e}");
                 status = status with { Problem = L.T("Couldn't change what games see. Close HidHide Configuration Client if it's open, then choose another mode and this one again.", "Gagal mengganti mode. Tutup HidHide Configuration Client kalau sedang terbuka, lalu pilih mode lain dan pilih mode ini lagi.") };
             }
+            ShowPlayers();
+            ShowTriggers();
             ShowLight();
         }
 
@@ -285,7 +294,11 @@ public sealed class PadEngine(
             var own = playerProfiles;
             foreach (var l in pads.Values)
             {
-                var next = own.GetValueOrDefault(session.Players.FirstOrDefault(p => p.Active == l.Pad.Id).Number) ?? profile;
+                var player = session.Players.FirstOrDefault(p => p.Active == l.Pad.Id);
+                var mode = player.Number == 0 ? session.Mode : player.Mode;
+                if (mode == OutputMode.Native && l.Mode != mode) l.SentLight = null; // the game sets it from now on
+                l.Mode = mode;
+                var next = own.GetValueOrDefault(player.Number) ?? profile;
                 if (ReferenceEquals(next, l.Profile)) continue;
                 var strength = l.Profile.Rumble;
                 l.Profile = next;
@@ -308,8 +321,8 @@ public sealed class PadEngine(
             GiveProfiles();
             FindShown();
             List<PlayerStatus> players = [.. session.Players.Select(p => p.Active is { } id && pads[id] is var l
-                ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed)
-                : new PlayerStatus(p.Number, p.Pad, false, p.Plays))];
+                ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed, p.Mode)
+                : new PlayerStatus(p.Number, p.Pad, false, p.Plays, Mode: p.Mode))];
             var main = session.ActiveId is { } active ? pads[active] : null;
             status = status with { Players = players.SequenceEqual(status.Players) ? status.Players : players, Battery = main?.Battery, Charging = main?.Charging ?? false };
         }
@@ -342,7 +355,17 @@ public sealed class PadEngine(
 
         void SwapNumbers(uint id, int number)
         {
-            if (session.Players.FirstOrDefault(p => p.Active == id) is not { Number: > 0 } from || !session.Swap(from.Number, number)) return;
+            if (session.Players.FirstOrDefault(p => p.Active == id) is not { Number: > 0 } from) return;
+            try
+            {
+                if (!session.Swap(from.Number, number)) return;
+            }
+            catch (HideFailedException e)
+            {
+                log?.Invoke($"Swap: {e}");
+                status = status with { Problem = L.T("The players couldn't be swapped. Close HidHide Configuration Client if it's open, then try again.", "Pemainnya gagal ditukar. Tutup HidHide Configuration Client kalau sedang terbuka, lalu coba lagi.") };
+                return;
+            }
             foreach (var l in Active())
             {
                 l.Asked = null; // that was for the player it was before
@@ -416,7 +439,7 @@ public sealed class PadEngine(
         source.Moved += (id, motion) =>
         {
             if (Math.Max(Math.Abs(motion.Yaw), Math.Abs(motion.Pitch)) > HandMotion && pads.TryGetValue(id, out var l)) l.Watch.Use(clock.Elapsed);
-            if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, pads[id].Profile.Gyro, pads[id].Input.LeftTrigger);
+            if (id == session.ActiveId && pads[id].Mode != OutputMode.Native) mouse.Gyro(motion, pads[id].Profile.Gyro, pads[id].Input.LeftTrigger);
         };
         session.RumbleRequested += (id, large, small) =>
         {
@@ -432,6 +455,7 @@ public sealed class PadEngine(
         var nextConflicts = TimeSpan.Zero;
         Task<IReadOnlyList<string>>? conflicts = null;
         var (applied, appliedOwn) = (profile, playerProfiles);
+        ChangeModes(applied, appliedOwn);
         void Step()
         {
             var now = clock.Elapsed;
@@ -444,7 +468,7 @@ public sealed class PadEngine(
                 // A button held during the change must not stay pressed in the game
                 (applied, appliedOwn) = (profile, playerProfiles);
                 GiveProfiles();
-                if (applied.Output != session.Mode) ChangeMode(applied.Output);
+                ChangeModes(applied, appliedOwn);
                 foreach (var l in Active()) Send(l);
                 ShowMotion();
                 ShowTriggers();
@@ -455,7 +479,7 @@ public sealed class PadEngine(
                 if (order.What == Order.Number) SwapNumbers(order.Pad!.Value, order.Number);
                 else if (order.What == Order.Disconnect)
                     foreach (var id in order.Pad is { } one ? [one] : Active().Select(l => l.Pad.Id).ToArray()) TurnOffNow(id);
-                else if ((order.Pad ?? session.ActiveId) is { } shaken && session.Mode != OutputMode.Native && pads.TryGetValue(shaken, out var l))
+                else if ((order.Pad ?? session.ActiveId) is { } shaken && pads.TryGetValue(shaken, out var l) && l.Mode != OutputMode.Native)
                 {
                     Rumble(l, TestStrength, TestStrength);
                     l.TestEnds = clock.Elapsed + TestLength;

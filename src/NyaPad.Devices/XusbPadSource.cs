@@ -78,7 +78,7 @@ public sealed class XusbPadSource(Func<ulong> now, Action<string>? log = null) :
             }
             var id = nextId++;
             open[id] = new OpenPad(device, instanceId);
-            Connected?.Invoke(new PadInfo(id, "Gamepad (Xbox mode)", instanceId, IsBluetooth: false, Touchpads: 0) { HasLight = false, MaybeDongle = true });
+            Connected?.Invoke(new PadInfo(id, "Gamepad (Xbox mode)", instanceId, IsBluetooth: false, Touchpads: 0) { HasLight = false, HasMotion = false, MaybeDongle = true });
         }
     }
 

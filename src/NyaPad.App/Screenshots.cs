@@ -17,7 +17,8 @@ static class Screenshots
         ["siap"] = Ready,
         ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false), Players = [Player(1, "DualSense", false, 80)] },
         ["dua"] = Ready with { Players = [Player(1, "DualShock 4", false, 80, charging: true), Player(2, "DualSense", true, 65, pressed: true)] },
-        ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65), Player(3, "DualShock 4", true, null, connected: false), Player(4, "Gamepad (Xbox mode)", false, null) with { Pad = new PadInfo(4, "Gamepad (Xbox mode)", "A4", false, 0) { HasLight = false, MaybeDongle = true } }, Player(5, "DualSense Edge", true, 90, plays: false)] },
+        ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65) with { Mode = OutputMode.PlayStation }, Player(3, "DualShock 4", true, null, connected: false), Player(4, "Gamepad (Xbox mode)", false, null) with { Pad = new PadInfo(4, "Gamepad (Xbox mode)", "A4", false, 0) { HasLight = false, HasMotion = false, MaybeDongle = true } }, Player(5, "DualSense Edge", true, 90, plays: false)] },
+        ["lain"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "Gamepad A", true, 65) with { Pad = new PadInfo(2, "Gamepad A", "A2", true, 1) }, Player(3, "Gamepad B", true, 40) with { Pad = new PadInfo(3, "Gamepad B", "A3", true, 0) { HasLight = false } }] },
         ["menunggu"] = new(EngineState.Running),
         ["terputus"] = new(EngineState.Running, WaitingForReturn: true),
         ["bentrok"] = Ready with { Conflicts = ["DS4Windows", "reWASD"], Battery = 10 },
@@ -55,11 +56,14 @@ static class Screenshots
             var window = Make(() => status);
             Picture(window, Path.Combine(folder, $"utama-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 704, 511);
-            if (name is not ("dualsense" or "lima" or "menunggu")) continue;
-            Sample.Editing = name == "lima" ? 4 : 1;
+            if (name is not ("dualsense" or "lima" or "lain" or "menunggu")) continue;
+            Sample.Editing = name == "lima" ? 4 : name == "lain" ? 2 : 1;
             window.Open(Page.Pad);
             Picture(window, Path.Combine(folder, $"gamepad-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"gamepad-{name}-kecil.png"), 704, 611);
+            window.Open(Page.Control);
+            ((ControlPage)window.PageOf(Page.Control)).Open(name == "lain" ? ControlSection.Touchpad : ControlSection.General);
+            Picture(window, Path.Combine(folder, $"kontrol-{name}.png"), 1124, 731);
         }
     }
 

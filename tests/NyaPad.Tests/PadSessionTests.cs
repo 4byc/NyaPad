@@ -378,7 +378,7 @@ public class PadSessionTests
     }
 
     [Fact]
-    public void Xbox_mode_has_four_players_and_the_next_one_moves_up()
+    public void Xbox_mode_has_four_players_and_the_next_one_gets_a_free_place()
     {
         for (uint i = 1; i <= 5; i++) session.OnConnected(P(i));
         Assert.Equal("1:1 2:2 3:3 4:4 5:5x", Numbers);
@@ -387,9 +387,79 @@ public class PadSessionTests
         session.OnState(5, CrossDown);
         session.OnDisconnected(2, TimeSpan.Zero);
         session.Tick(TimeSpan.FromSeconds(60));
-        Assert.Equal("1:1 2:5 3:3 4:4", Numbers);
+        Assert.Equal("1:1 3:3 4:4 5:5", Numbers); // the number and its settings stay
         session.OnState(5, CrossDown);
         Assert.Equal(0x1000, pads[4].Sent[^1].Buttons);
+    }
+
+    static Dictionary<int, OutputMode> Own(params (int Number, OutputMode Mode)[] modes) => modes.ToDictionary(m => m.Number, m => m.Mode);
+
+    [Fact]
+    public void Players_can_have_different_modes()
+    {
+        session.SetModes(OutputMode.PlayStation, Own((3, OutputMode.Xbox)));
+        for (uint i = 1; i <= 3; i++) session.OnConnected(P(i));
+        Assert.Equal(["create:PlayStation", "create:PlayStation", "create"], log.Where(l => l.StartsWith("create")));
+        log.Clear();
+        session.SetModes(OutputMode.PlayStation, Own((3, OutputMode.Xbox), (2, OutputMode.Xbox)));
+        Assert.Equal(["create"], log.Where(l => l.StartsWith("create"))); // the others keep theirs
+        Assert.Equal([false, true, false, false], pads.Select(p => p.Disposed));
+    }
+
+    [Fact]
+    public void One_player_can_use_the_real_controller()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        log.Clear();
+        session.SetModes(OutputMode.Xbox, Own((2, OutputMode.Native)));
+        Assert.Contains("unhide:D2", log);
+        Assert.DoesNotContain("unhide:D1", log);
+        Assert.Equal([false, true], pads.Select(p => p.Disposed));
+        session.OnDisconnected(2, TimeSpan.Zero);
+        session.OnConnected(P(2));
+        Assert.DoesNotContain("hide:D2", log);
+        session.SetModes(OutputMode.Xbox, Own());
+        Assert.Equal("hide:D2", log[^2]); // before its virtual one appears
+        Assert.Equal("create", log[^1]);
+    }
+
+    [Fact]
+    public void Swapping_with_a_real_controller_hides_one_and_shows_the_other()
+    {
+        session.SetModes(OutputMode.Xbox, Own((2, OutputMode.Native)));
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        log.Clear();
+        Assert.True(session.Swap(1, 2));
+        Assert.Equal(["hide:D2", "unhide:D1"], log.Where(l => l.Contains("hide")));
+        Assert.Single(pads);
+        session.OnState(2, CrossDown);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void A_swap_that_cannot_hide_changes_nothing()
+    {
+        session.SetModes(OutputMode.Xbox, Own((2, OutputMode.Native)));
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        hider.FailHide = true;
+        Assert.Throws<HideFailedException>(() => session.Swap(1, 2));
+        Assert.Equal("1:1 2:2", Numbers);
+        session.OnState(1, CrossDown);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void A_waiting_real_controller_is_hidden_when_its_number_gets_a_virtual_one()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.OnDisconnected(2, TimeSpan.Zero);
+        session.SetModes(OutputMode.Xbox, Own((2, OutputMode.Native)));
+        session.OnConnected(P(2)); // was hidden when it left, and games must see it now
+        Assert.Equal("unhide:D2", log.Last(l => l.EndsWith("hide:D2")));
     }
 
     [Fact]
