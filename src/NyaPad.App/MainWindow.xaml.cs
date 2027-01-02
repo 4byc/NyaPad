@@ -7,7 +7,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-enum Page { Home, Profiles, Control, Setup, Settings }
+enum Page { Home, Pad, Profiles, Control, Setup, Settings }
 
 partial class MainWindow : Window
 {
@@ -85,7 +85,7 @@ partial class MainWindow : Window
     {
         var changed = page != current;
         current = page;
-        if (page != Page.Control) profile.Editing = 1; // everywhere else it is about the active profile
+        if (page is not (Page.Control or Page.Pad)) profile.Editing = 1; // everywhere else it is about the active profile
         PageHost.Content = pages[page].View;
         var place = Place(page);
         MovePill(nav[place], changed);
@@ -95,8 +95,8 @@ partial class MainWindow : Window
         Refresh();
     }
 
-    // Light and controls are opened from the home page, so they belong to it
-    static Page Place(Page page) => page is Page.Control ? Page.Home : page;
+    // A controller and its settings are opened from the home page, so they belong to it
+    static Page Place(Page page) => page is Page.Control or Page.Pad ? Page.Home : page;
 
     void MovePill(Button button, bool animate)
     {

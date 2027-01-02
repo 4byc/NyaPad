@@ -7,6 +7,8 @@ namespace NyaPad.App;
 /// <summary>How the triggers of a DualSense push back.</summary>
 sealed class TriggerCard
 {
+    public static string Name(TriggerMode mode) => Modes.First(m => m.Mode == mode).Name;
+
     static (string Name, TriggerMode Mode)[] Modes =>
         [(L.T("Normal", "Normal"), TriggerMode.Normal), (L.T("Heavy", "Berat"), TriggerMode.Heavy), (L.T("Gun", "Pelatuk"), TriggerMode.Gun), (L.T("Vibration", "Bergetar"), TriggerMode.Vibration)];
 

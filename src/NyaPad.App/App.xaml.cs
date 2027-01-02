@@ -103,18 +103,19 @@ partial class App : Application
         Dictionary<Page, IPage> Pages()
         {
             var setup = new SetupPage(engine.Start, FinishSetup);
-            var control = new ControlPage(profile, TestRumble, GoHome, n => SetPlayerColor(n, null));
+            var control = new ControlPage(profile, TestRumble, () => window!.Open(Page.Pad), n => SetPlayerColor(n, null));
             if (controls != null) control.Open(controls.Section);
             controls = control;
             openSetup = OpenSetup;
             openPlayer = n =>
             {
                 profile.Editing = n;
-                window!.Open(Page.Control);
+                window!.Open(Page.Pad);
             };
             return new()
             {
-                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => engine.Disconnect(), OpenControl, players), () => store.Problem),
+                [Page.Home] = new HomePage(new HomeLinks(engine.Start, OpenSetup, players), () => store.Problem),
+                [Page.Pad] = new PadPage(profile, new PadLinks(GoHome, OpenControl, TestRumble, id => engine.Disconnect(id))),
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,

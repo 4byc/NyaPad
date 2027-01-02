@@ -10,12 +10,12 @@ namespace NyaPad.App;
 static class Screenshots
 {
     static readonly PadState Pressed = new(PadButtons.Cross | PadButtons.Up | PadButtons.R1 | PadButtons.L3, -20000, 15000, 30000, 0, 12000, 32767);
-    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "DualShock 4", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2), DelayMs: 0.11, MaxDelayMs: 0.9, IdleLeft: TimeSpan.FromMinutes(9.2));
+    static readonly EngineStatus Ready = new(EngineState.Running, Pad: new PadInfo(1, "DualShock 4", "A", true), Battery: 80, Input: Pressed, Light: new Rgb(0xFF, 0x5F, 0xA2), DelayMs: 0.11, MaxDelayMs: 0.9, IdleLeft: TimeSpan.FromMinutes(9.2)) { Players = [Player(1, "DualShock 4", true, 80)] };
 
     static readonly Dictionary<string, EngineStatus> Samples = new()
     {
         ["siap"] = Ready,
-        ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false) },
+        ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false), Players = [Player(1, "DualSense", false, 80)] },
         ["dua"] = Ready with { Players = [Player(1, "DualShock 4", false, 80, charging: true), Player(2, "DualSense", true, 65, pressed: true)] },
         ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65), Player(3, "DualShock 4", true, null, connected: false), Player(4, "Nintendo Switch Pro Controller", true, 40), Player(5, "DualSense Edge", true, 90, plays: false)] },
         ["menunggu"] = new(EngineState.Running),
@@ -55,6 +55,11 @@ static class Screenshots
             var window = Make(() => status);
             Picture(window, Path.Combine(folder, $"utama-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 704, 511);
+            if (name is not ("dualsense" or "lima" or "menunggu")) continue;
+            Sample.Editing = name == "lima" ? 4 : 1;
+            window.Open(Page.Pad);
+            Picture(window, Path.Combine(folder, $"gamepad-{name}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"gamepad-{name}-kecil.png"), 704, 611);
         }
     }
 
@@ -86,7 +91,8 @@ static class Screenshots
 
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
-        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }, Links), () => null),
+        [Page.Home] = new HomePage(new HomeLinks(() => { }, () => { }, Links), () => null),
+        [Page.Pad] = new PadPage(Sample, new PadLinks(() => { }, _ => { }, () => { }, _ => { })),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }, _ => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),

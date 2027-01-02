@@ -7,9 +7,9 @@ using NyaPad.Core;
 namespace NyaPad.App;
 
 /// <summary>What the list of players can do. Color is null for the color of the profile.</summary>
-sealed record PlayerLinks(Action<uint, int> Number, Action<uint> Shake, Action<uint> Disconnect, Func<int, Rgb?> Color, Action<int, Rgb?> SetColor, ProfileKeeper Profiles, Action<int> Configure);
+sealed record PlayerLinks(Action<uint, int> Number, Action<uint> Shake, Action<uint> Disconnect, Func<int, Rgb?> Color, Action<int, Rgb?> SetColor, ProfileKeeper Profiles, Action<int> Open);
 
-/// <summary>The connected controllers as a tree: which player each one is, and what belongs to it.</summary>
+/// <summary>The connected controllers as a tree: which player each one is. A click opens the page of that controller.</summary>
 sealed class PlayerList
 {
     static (string Name, Rgb Color)[] Colors =>
@@ -22,47 +22,47 @@ sealed class PlayerList
     readonly TextBlock title = Ui.T("", 15, bold: true);
     readonly StackPanel tree = new() { Margin = new Thickness(0, 6, 0, 0) };
     readonly List<Row> rows = [];
-    string names = ""; // of the profiles, as in the lists
 
     public FrameworkElement View { get; }
 
     public PlayerList(PlayerLinks links)
     {
         this.links = links;
-        View = Ui.Card(Ui.Stack(title, tree));
+        View = Ui.Stack(title, tree);
+    }
+
+    public void Enter(int delayMs)
+    {
+        foreach (UIElement row in tree.Children) Motion.Enter(row, 0, 50, delayMs += 90, 0.92);
     }
 
     public void Show(EngineStatus s)
     {
-        // With one controller the page already tells everything
-        View.Show(s.Players.Count > 1);
-        if (s.Players.Count < 2) return;
-        title.Text = L.T($"{s.Players.Count} controllers", $"{s.Players.Count} controller");
+        // Without a controller the settings can still be opened
+        var players = s.Players.Count > 0 ? s.Players : Nobody;
+        title.Text = s.Players.Count == 0 ? L.T("No controller yet", "Belum ada controller") : L.T($"{s.Players.Count} controller{(s.Players.Count == 1 ? "" : "s")}", $"{s.Players.Count} controller");
         // Existing rows stay, so that a click or an open list is not lost
-        var now = string.Join("\n", links.Profiles.Set.Items.Select(i => $"{i.Id} {i.Title}"));
-        if (!rows.Select(r => (r.Number, r.Pad)).SequenceEqual(s.Players.Select(p => (p.Number, p.Pad.Id))) || now != names)
+        if (!rows.Select(r => (r.Number, r.Pad)).SequenceEqual(players.Select(p => (p.Number, p.Pad.Id))))
         {
-            names = now;
             rows.Clear();
             tree.Children.Clear();
-            foreach (var p in s.Players)
+            foreach (var p in players)
             {
-                var row = new Row(p, [.. s.Players.Select(o => o.Number)], p == s.Players[^1], links);
+                var row = new Row(p, [.. players.Select(o => o.Number)], p == players[^1], links);
                 rows.Add(row);
                 tree.Children.Add(row.View);
             }
         }
-        foreach (var (row, p) in rows.Zip(s.Players)) row.Show(p, s.Output, links.Color(p.Number), links.Profiles);
+        foreach (var (row, p) in rows.Zip(players)) row.Show(p, s.Output, links.Color(p.Number), links.Profiles);
     }
+
+    static readonly PlayerStatus[] Nobody = [new(1, new PadInfo(uint.MaxValue, "", "", false), false, true)];
 
     sealed class Row
     {
-        readonly TextBlock name = Ui.T("", 14, bold: true), about = Ui.T("", 12.5, Theme.Muted, top: 1);
-        readonly Border body;
-        readonly Button color, shake, off, settings;
-        readonly ComboBox profile;
-        readonly int?[] choices; // null is the same profile as player 1
-        bool filling;
+        readonly TextBlock name = Ui.T("", 17, bold: true), about = Ui.T("", 13, Theme.Muted, top: 1);
+        readonly Button body, color, shake, off;
+        readonly PadView drawing = new() { Width = 92, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
         readonly Ellipse dot = new() { Width = 16, Height = 16, StrokeThickness = 1.5, Stroke = Theme.Muted };
 
         public int Number { get; }
@@ -77,7 +77,8 @@ sealed class PlayerList
                 if (numbers[i] != Number) links.Number(Pad, numbers[i]);
             });
             number.SelectedIndex = Array.IndexOf(numbers, Number);
-            (number.Width, number.VerticalAlignment, number.Margin) = (66, VerticalAlignment.Center, new Thickness(0, 0, 12, 0));
+            (number.Width, number.VerticalAlignment, number.Margin) = (66, VerticalAlignment.Center, new Thickness(0, 0, 16, 0));
+            number.IsEnabled = numbers.Length > 1;
             number.ToolTip = L.T("Choose another number to swap with that player.", "Pilih nomor lain untuk bertukar dengan pemain itu.");
 
             color = Ui.Icon("", L.T("Light color", "Warna lampu"), () => links.SetColor(Number, Next(links.Color(Number))));
@@ -85,34 +86,27 @@ sealed class PlayerList
             shake = Ui.Icon("\uE877", L.T("Shake it to find it", "Getarkan untuk mencarinya"), () => links.Shake(Pad));
             off = Ui.Icon("\uE7E8", L.T("Disconnect", "Putuskan"), () => links.Disconnect(Pad));
 
-            settings = Ui.Icon("\uE713", L.T($"Settings for P{Number}", $"Pengaturan P{Number}"), () => links.Configure(Number));
-            choices = [.. Number == 1 ? (int?[])[] : [null], .. links.Profiles.Set.Items.Select(i => (int?)i.Id)];
-            profile = Ui.Pick(L.T($"Profile of P{Number}", $"Profil P{Number}"), choices.Select(c => c is { } id ? links.Profiles.Set.Find(id)!.Title : L.T("Same as P1", "Ikut P1")), i =>
-            {
-                if (!filling) links.Profiles.Assign(Number, choices[i]);
-            });
-            (profile.Width, profile.VerticalAlignment, profile.Margin) = (138, VerticalAlignment.Center, new Thickness(0, 0, 6, 0));
-            profile.ToolTip = L.T("Profile", "Profil");
-
             var line = new DockPanel();
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var b in (Control[])[profile, color, shake, settings, off]) actions.Children.Add(b);
+            var more = Ui.Glyph("\uE76C", 14);
+            (more.Margin, more.VerticalAlignment) = (new Thickness(10, 0, 0, 0), VerticalAlignment.Center);
+            foreach (var b in (UIElement[])[color, shake, off, more]) actions.Children.Add(b);
+            actions.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(actions, Dock.Right);
+            DockPanel.SetDock(drawing, Dock.Left);
             DockPanel.SetDock(number, Dock.Left);
             line.Children.Add(number);
             line.Children.Add(actions);
+            line.Children.Add(drawing);
             foreach (var t in (TextBlock[])[name, about]) (t.TextWrapping, t.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
             var text = Ui.Stack(name, about);
             text.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(text);
-            // In a narrow window the name would have no room next to them
-            void Place(double width)
-            {
-                DockPanel.SetDock(actions, width < 560 ? Dock.Bottom : Dock.Right);
-                profile.Width = width < 560 ? 106 : 138;
-            }
-            Place(0);
-            line.SizeChanged += (_, e) => Place(e.NewSize.Width);
-            body = new Border { Child = line, Padding = new Thickness(8, 5, 4, 5), CornerRadius = new CornerRadius(12) };
+            // In a narrow window the name needs the room
+            line.SizeChanged += (_, e) => drawing.Show(e.NewSize.Width >= 480);
+            body = Motion.Press(new Button { Content = line, Style = (Style)Application.Current.FindResource("Tile"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 12) }, hover: 1.01);
+            body.Click += (_, _) => links.Open(Number);
+            AutomationProperties.SetName(body, L.T($"Open P{Number} {p.Pad.Name}", $"Buka P{Number} {p.Pad.Name}"));
 
             // The branch: down from the title, and across to this controller
             var all = new Grid();
@@ -127,7 +121,6 @@ sealed class PlayerList
             Grid.SetRowSpan(body, 2);
             foreach (var e in (UIElement[])[down, across, body]) all.Children.Add(e);
             View = all;
-            AutomationProperties.SetName(View, $"P{Number} {p.Pad.Name}");
         }
 
         // The colors one after the other, then back to the profile's
@@ -139,22 +132,23 @@ sealed class PlayerList
 
         public void Show(PlayerStatus p, OutputMode mode, Rgb? own, ProfileKeeper profiles)
         {
-            filling = true;
-            profile.SelectedIndex = Array.IndexOf(choices, Number == 1 ? profiles.Active.Id : profiles.HasOwn(Number) ? profiles.Of(Number).Id : null);
-            filling = false;
-            profile.Show(Number == 1 || mode != OutputMode.Native);
-            settings.Show(Number == 1 || mode != OutputMode.Native);
-            name.Text = p.Pad.Name;
-            about.Text = !p.Connected ? L.T("Disconnected, the number is kept for a minute", "Terputus, nomornya disimpan semenit") : string.Join(" · ", new[]
+            var nobody = p.Pad.Id == uint.MaxValue;
+            name.Text = nobody ? L.T("Waiting for a controller", "Menunggu controller") : p.Pad.Name;
+            drawing.Kind = PadView.KindOf(p.Pad.Name == "" ? null : p.Pad);
+            drawing.Show(default, p.Connected && p.Pad.HasLight && mode != OutputMode.Native ? own ?? profiles.Of(Number).Profile.Light.Color : default);
+            about.Text = nobody ? L.T("You can already open its settings", "Pengaturannya sudah bisa dibuka") : !p.Connected ? L.T("Disconnected, the number is kept for a minute", "Terputus, nomornya disimpan semenit") : string.Join(" · ", new[]
             {
                 p.Plays ? null : L.T($"No place: {OutputCard.Name(mode)} mode has {PadSession.Limit(mode)}", $"Tidak kebagian: mode {OutputCard.Name(mode)} cuma {PadSession.Limit(mode)}"),
                 p.Pad.IsBluetooth ? "Bluetooth" : "USB",
                 p.Battery is { } b ? L.T($"Battery {b}%", $"Baterai {b}%") : null,
                 p.Charging ? L.T("Charging", "Dicas") : null,
+                L.T("Profile ", "Profil ") + profiles.Of(Number).Title,
             }.OfType<string>());
             about.Foreground = p.Plays ? Theme.Muted : Theme.Warn;
             body.Opacity = p.Connected ? 1 : 0.5;
-            body.Background = p.Pressed ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent; // press a button to see which one it is
+            // Press a button to see which one it is
+            if (p.Pressed) body.Background = Theme.NavSelected;
+            else body.ClearValue(Control.BackgroundProperty);
             dot.Fill = own is { } c ? Ui.Brush(c) : System.Windows.Media.Brushes.Transparent;
             var called = own is { } set ? Colors.FirstOrDefault(x => x.Color == set).Name ?? "" : L.T("as in the profile", "ikut profil");
             color.ToolTip = L.T($"Light color: {called}. Click for the next one.", $"Warna lampu: {called}. Klik untuk warna berikutnya.");

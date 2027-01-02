@@ -7,7 +7,7 @@ Use DualShock 4 and DualSense controllers in Windows games. NyaPad hides the rea
 ## What it does
 
 - Three outputs: Xbox, PlayStation (a virtual DualShock 4) or Original (the controller as it is).
-- Several players: up to 4 controllers as Xbox or 8 as PlayStation, each with its own number, light color and, if you like, its own profile.
+- Several players: up to 4 controllers as Xbox or 8 as PlayStation, each with its own number, light color and, if you like, its own profile. Home lists the controllers, and each one has its own page.
 - Adaptive triggers of the DualSense: heavy, gun or vibration.
 - Buttons, sticks and triggers can be changed, with a check for stick drift.
 - Light color, rumble, gyro, and the touchpad as a mouse.

@@ -98,11 +98,7 @@ sealed class ControlPage : IPage
         sharedText.Text = L.T($"P{number} uses the same profile as P1, so a change here is for both.", $"P{number} pakai profil yang sama dengan P1, jadi perubahan di sini berlaku untuk keduanya.");
         output.View.Show(!mine);
         modeNote.Show(mine);
-        if (number > 1)
-        {
-            var player = s.Players.FirstOrDefault(x => x.Number == number && x.Connected);
-            s = s with { Pad = player?.Pad, Battery = player?.Battery, Charging = player?.Charging ?? false };
-        }
+        s = s.For(number);
         notUsed.Show(mode == OutputMode.Native && Section is ControlSection.Buttons or ControlSection.Touchpad or ControlSection.Sticks);
         if (p != shown || mode != shownMode) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;

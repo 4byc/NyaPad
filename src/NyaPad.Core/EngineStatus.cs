@@ -36,6 +36,17 @@ public sealed record EngineStatus(
     public bool Charging { get; init; }
     public IReadOnlyList<PlayerStatus> Players { get; init; } = [];
 
+    /// <summary>The status with the controller of this player in place of the first one's. Input, light and delay are those of the watched player.</summary>
+    public EngineStatus For(int number)
+    {
+        var player = Players.FirstOrDefault(p => p.Number == number);
+        if (player == null && number <= 1 && Pad == null) return this;
+        if (player is { Connected: true } && player.Pad.Id == Pad?.Id) return this;
+        return player is { Connected: true }
+            ? this with { Pad = player.Pad, Battery = player.Battery, Charging = player.Charging, IdleLeft = null, WaitingForReturn = false }
+            : this with { Pad = null, Battery = null, Charging = false, IdleLeft = null, WaitingForReturn = player != null, Input = default };
+    }
+
     /// <summary>The conflicts worth a warning all the time.</summary>
     public IEnumerable<string> Rivals => Conflicts.Where(c => c != ConflictCheck.Steam);
 }

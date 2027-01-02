@@ -5,7 +5,9 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-/// <summary>A drawing of the DualShock 4 that shows what is pressed.</summary>
+enum PadKind { DualShock, DualSense, Other }
+
+/// <summary>A drawing of the controller that shows what is pressed.</summary>
 sealed class PadView : FrameworkElement
 {
     const double W = 440, H = 290;
@@ -13,14 +15,31 @@ sealed class PadView : FrameworkElement
     static Pen SymbolLine => Theme.Pen(Theme.Muted, 2);
     static Pen LitSymbol => Theme.Pen(Theme.OnAccent, 2);
     static readonly Geometry Body = Parse("M 96,62 C 120,52 150,58 160,62 L 280,62 C 290,58 320,52 344,62 C 388,74 404,150 412,214 C 418,262 386,282 362,258 C 344,240 334,214 316,206 L 124,206 C 106,214 96,240 78,258 C 54,282 22,262 28,214 C 36,150 52,74 96,62 Z");
+    static readonly Geometry Wide = Parse("M 92,60 C 112,50 148,56 158,62 L 282,62 C 292,56 328,50 348,60 C 392,78 414,150 418,208 C 421,254 392,276 366,252 C 346,234 338,212 312,207 C 280,200 160,200 128,207 C 102,212 94,234 74,252 C 48,276 19,254 22,208 C 26,150 48,78 92,60 Z");
+    static readonly Geometry WidePad = Parse("M 160,66 L 280,66 C 286,66 288,70 287,75 L 277,126 C 275,133 271,136 265,136 L 175,136 C 169,136 165,133 163,126 L 153,75 C 152,70 154,66 160,66 Z");
+    static readonly Geometry Grips = Parse("M 160,141 L 280,141 C 300,150 318,172 312,207 C 280,200 160,200 128,207 C 122,172 140,150 160,141 Z");
     static readonly Typeface Font = new("Segoe UI Semibold");
 
     PadState state;
     Rgb light;
+    PadKind kind;
 
     public PadView()
     {
         System.Windows.Automation.AutomationProperties.SetName(this, L.T("Controller drawing", "Gambar controller"));
+    }
+
+    public static PadKind KindOf(PadInfo? pad) => pad == null || pad.Name.StartsWith("DualShock") ? PadKind.DualShock : pad.Name.StartsWith("DualSense") ? PadKind.DualSense : PadKind.Other;
+
+    public PadKind Kind
+    {
+        get => kind;
+        set
+        {
+            if (kind == value) return;
+            kind = value;
+            InvalidateVisual();
+        }
     }
 
     public void Show(PadState next, Rgb color)
@@ -46,13 +65,33 @@ sealed class PadView : FrameworkElement
         Trigger(dc, 306, "R2", state.RightTrigger);
         Bar(dc, new Rect(78, 42, 56, 14), "L1", PadButtons.L1);
         Bar(dc, new Rect(306, 42, 56, 14), "R1", PadButtons.R1);
-        dc.DrawGeometry(Theme.PadBody, Line, Body);
+        dc.DrawGeometry(Theme.PadBody, Line, kind == PadKind.DualSense ? Wide : Body);
 
-        // Touchpad with the light bar above it
-        dc.DrawRoundedRectangle(light == default ? Theme.PadPart : Ui.Brush(light), null, new Rect(166, 65, 108, 6), 3, 3);
-        dc.DrawRoundedRectangle(Fill(PadButtons.Touchpad), Line, new Rect(162, 74, 116, 58), 7, 7);
-        dc.DrawRoundedRectangle(Fill(PadButtons.Share), Line, new Rect(144, 76, 9, 20), 4, 4);
-        dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(287, 76, 9, 20), 4, 4);
+        var glow = light == default ? Theme.PadPart : Ui.Brush(light);
+        if (kind == PadKind.DualSense)
+        {
+            // Dark middle, and the light along both sides of the touchpad
+            dc.DrawGeometry(Theme.PadPart, null, Grips);
+            var strip = new Pen(glow, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            dc.DrawLine(strip, new Point(149, 74), new Point(160, 130));
+            dc.DrawLine(strip, new Point(291, 74), new Point(280, 130));
+            dc.DrawGeometry(Fill(PadButtons.Touchpad), Line, WidePad);
+            dc.DrawRoundedRectangle(Fill(PadButtons.Share), Line, new Rect(133, 70, 8, 17), 4, 4);
+            dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(299, 70, 8, 17), 4, 4);
+        }
+        else if (kind == PadKind.Other)
+        {
+            dc.DrawEllipse(Fill(PadButtons.Share), Line, new Point(190, 112), 8, 8);
+            dc.DrawEllipse(Fill(PadButtons.Options), Line, new Point(250, 112), 8, 8);
+        }
+        else
+        {
+            // Touchpad with the light bar above it
+            dc.DrawRoundedRectangle(glow, null, new Rect(166, 65, 108, 6), 3, 3);
+            dc.DrawRoundedRectangle(Fill(PadButtons.Touchpad), Line, new Rect(162, 74, 116, 58), 7, 7);
+            dc.DrawRoundedRectangle(Fill(PadButtons.Share), Line, new Rect(144, 76, 9, 20), 4, 4);
+            dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(287, 76, 9, 20), 4, 4);
+        }
 
         // D-pad around (98, 122)
         Arrow(dc, 0, PadButtons.Up);

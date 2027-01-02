@@ -44,6 +44,11 @@ sealed class TileGrid : Panel
         Children.Add(tile.View);
     }
 
+    public void Wide(Tile tile, bool on)
+    {
+        if (on ? wide.Add(tile.View) : wide.Remove(tile.View)) InvalidateMeasure();
+    }
+
     (Rect[] Places, double Height) Layout(double width)
     {
         var parts = width < Narrow ? 2 : 4;
@@ -53,6 +58,7 @@ sealed class TileGrid : Panel
         int column = 0, row = 0;
         for (var i = 0; i < places.Length; i++)
         {
+            if (Children[i].Visibility == Visibility.Collapsed) continue;
             var span = wide.Contains(Children[i]) ? 2 : 1;
             if (column + span > parts) (column, row) = (0, row + 1);
             places[i] = new Rect(column * (part + Gap), row * (height + Gap), part * span + Gap * (span - 1), height);
@@ -173,6 +179,26 @@ static class Pictures
             dc.PushTransform(new RotateTransform(angle, 55, 55));
             dc.DrawGeometry((pressed & b) != 0 ? Theme.Accent : Theme.PadPart, Line, Arrow);
             dc.Pop();
+        }
+    });
+
+    /// <summary>Both triggers, filled as far as they are pulled.</summary>
+    public static Picture<(short Left, short Right)> Triggers() => new(130, 110, default, (dc, s) =>
+    {
+        One(14, s.Left, "L2");
+        One(74, s.Right, "R2");
+
+        void One(double x, short value, string name)
+        {
+            var r = new Rect(x, 8, 42, 94);
+            dc.PushClip(new RectangleGeometry(r, 14, 14));
+            dc.DrawRectangle(Theme.PadPart, null, r);
+            var fill = r.Height * Math.Max(value, (short)0) / 32767.0;
+            dc.DrawRectangle(Theme.Accent, null, new Rect(r.X, r.Y, r.Width, fill));
+            dc.Pop();
+            dc.DrawRoundedRectangle(null, Line, r, 14, 14);
+            var text = new FormattedText(name, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, 14, value > 16000 ? Theme.OnAccent : Theme.Text, 1.25);
+            dc.DrawText(text, new Point(r.X + (r.Width - text.Width) / 2, r.Y + (r.Height - text.Height) / 2));
         }
     });
 

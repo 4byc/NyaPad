@@ -34,6 +34,18 @@ public class PlayerTests
     public void Xbox_and_virtual_gamepads_are_left_alone(int vendor, string path, bool use) => Assert.Equal(use, PadModel.CanUse((ushort)vendor, path));
 
     [Fact]
+    public void Status_for_one_player()
+    {
+        var (a, b) = (new PadInfo(1, "DualShock 4", "A", false), new PadInfo(2, "DualSense", "B", true));
+        var s = new EngineStatus(EngineState.Running, Pad: a, Battery: 80, Input: new PadState { LeftX = 5 }) { Players = [new(1, a, true, true, 80), new(2, b, true, true, 30), new(3, b with { Id = 3 }, false, true)] };
+        Assert.Same(s, s.For(1));
+        Assert.Equal((b, 30, (short)5), (s.For(2).Pad, s.For(2).Battery, s.For(2).Input.LeftX));
+        var gone = s.For(3);
+        Assert.Equal((null, true, (short)0), (gone.Pad, gone.WaitingForReturn, gone.Input.LeftX));
+        Assert.Null(s.For(4).Pad);
+    }
+
+    [Fact]
     public void Battery_notice_says_which_player()
     {
         var alerts = new BatteryAlerts();
