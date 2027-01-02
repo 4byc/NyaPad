@@ -30,6 +30,14 @@ Tested on one PC with three controllers at once: a DualShock 4 v2 (USB and Bluet
 
 Gamepads of other brands are a beta option in Settings. They get a player number, a profile and rumble, but their lights can't be set. In Xbox mode Windows passes on only buttons, sticks, triggers and rumble, so a touchpad, gyro or battery level can't be read there. If yours has a PlayStation mode, try that one.
 
+## Linux (early version)
+
+One file, `NyaPad-<version>-x86_64.AppImage`. Allow it to run (Properties, "Executable as program") and open it. For now it does the basics for the DualShock 4 and DualSense: games see an Xbox controller, buttons and sticks can be changed, and rumble works. Light, touchpad, gyro, adaptive triggers, profiles and the PlayStation mode are only in the Windows version.
+
+- It needs no extra drivers. The first time it may ask for one permission: a small rule in `/etc/udev/rules.d/60-nyapad.rules` that lets the person logged in at the PC, and the programs they run, make virtual input devices. Settings can remove it again.
+- While NyaPad runs, it takes the real controller for itself, and Linux gives it back when NyaPad ends. Steam and some games can read the controller another way and then see two; Settings tells what to do.
+- It makes no internet connections. Settings and a log are in `~/.config/NyaPad`.
+
 ## Privacy and safety
 
 - No telemetry. The only internet connection is the update check, which is off until you turn it on or press "Check now" in Settings. It asks github.com for the newest release and sends nothing about you; GitHub sees your IP address, as with any visit. Nothing is downloaded or installed. Links open in your browser, only when you click them.
@@ -47,6 +55,16 @@ Needs the .NET 10 SDK.
 dotnet test tests\NyaPad.Tests
 .\tools\Buat-Installer.ps1    # makes dist\NyaPad-Setup.msi, installs nothing
 ```
+
+The Linux version is built on its own and packed on Linux (or WSL):
+
+```
+dotnet test tests/NyaPad.Linux.Tests
+dotnet publish src/NyaPad.Linux -c Release -r linux-x64 --self-contained -o <publish>
+sh packaging/linux/build-appimage.sh <publish> <runtime-x86_64> NyaPad-<version>-x86_64.AppImage
+```
+
+`tests/linux-e2e/pretend-pad.c` pretends to be a DualShock 4 and a game, and checks the real program between them. It needs root.
 
 ## Legal
 

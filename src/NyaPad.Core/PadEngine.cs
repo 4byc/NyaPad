@@ -271,7 +271,7 @@ public sealed class PadEngine(
             catch (HideFailedException e)
             {
                 log?.Invoke($"Output {main.Output}: {e}");
-                status = status with { Problem = L.T("Couldn't change what games see. Close HidHide Configuration Client if it's open, then choose another mode and this one again.", "Gagal mengganti mode. Tutup HidHide Configuration Client kalau sedang terbuka, lalu pilih mode lain dan pilih mode ini lagi.") };
+                status = status with { Problem = L.T($"Couldn't change what games see. {HideHelp.Close}, then choose another mode and this one again.", $"Gagal mengganti mode. {HideHelp.Close}, lalu pilih mode lain dan pilih mode ini lagi.") };
             }
             ShowPlayers();
             ShowTriggers();
@@ -385,7 +385,7 @@ public sealed class PadEngine(
             catch (HideFailedException e)
             {
                 log?.Invoke($"Swap: {e}");
-                status = status with { Problem = L.T("The players couldn't be swapped. Close HidHide Configuration Client if it's open, then try again.", "Pemainnya gagal ditukar. Tutup HidHide Configuration Client kalau sedang terbuka, lalu coba lagi.") };
+                status = status with { Problem = L.T($"The players couldn't be swapped. {HideHelp.Close}, then try again.", $"Pemainnya gagal ditukar. {HideHelp.Close}, lalu coba lagi.") };
                 return;
             }
             foreach (var l in Active()) RumbleOff(l); // that was for the player it was before
@@ -411,7 +411,7 @@ public sealed class PadEngine(
             catch (HideFailedException e)
             {
                 log?.Invoke($"{pad.InstanceId}: {e}");
-                status = status with { Problem = L.T($"{pad.Name} couldn't be hidden, so it isn't used yet. Close HidHide Configuration Client if it's open, then reconnect the controller.", $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya.") };
+                status = status with { Problem = L.T($"{pad.Name} couldn't be hidden, so it isn't used yet. {HideHelp.Close}, then reconnect the controller.", $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. {HideHelp.Close}, lalu sambungkan ulang controllernya.") };
                 return;
             }
             pads[pad.Id] = new Live(pad, profile, clock.Elapsed);

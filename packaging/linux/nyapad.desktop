@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=NyaPad
+GenericName=Controller settings
+GenericName[id]=Pengaturan controller
+Comment=Use a DualShock 4 or DualSense in games that only know Xbox controllers
+Comment[id]=Pakai DualShock 4 atau DualSense di game yang cuma kenal controller Xbox
+Exec=nyapad
+Icon=nyapad
+Terminal=false
+Categories=Game;Settings;
+Keywords=controller;gamepad;DualShock;DualSense;Xbox;
+StartupWMClass=nyapad

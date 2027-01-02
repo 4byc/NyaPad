@@ -2,7 +2,7 @@ namespace NyaPad.Core;
 
 public enum EngineState { Stopped, Starting, Running, DriverMissing, Failed }
 
-public enum Driver { ViGEmBus, HidHide }
+public enum Driver { ViGEmBus, HidHide, Uinput }
 
 public sealed class DriverMissingException(Driver driver) : Exception($"{driver} not found")
 {
@@ -11,6 +11,14 @@ public sealed class DriverMissingException(Driver driver) : Exception($"{driver}
 
 /// <summary>The real controller could not be hidden, so it must not be used: games would see it twice.</summary>
 public sealed class HideFailedException(string message, Exception inner) : Exception(message, inner);
+
+/// <summary>What usually stands in the way when a real controller can't be hidden.</summary>
+public static class HideHelp
+{
+    public static string Close => OperatingSystem.IsLinux()
+        ? L.T("Close other programs that use the controller", "Tutup program lain yang memakai controller ini")
+        : L.T("Close HidHide Configuration Client if it's open", "Tutup HidHide Configuration Client kalau sedang terbuka");
+}
 
 /// <summary>A real controller may still be hidden from games.</summary>
 public sealed class RestoreFailedException(IEnumerable<Exception> errors) : AggregateException(errors);
