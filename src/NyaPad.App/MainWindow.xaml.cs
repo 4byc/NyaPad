@@ -20,7 +20,7 @@ partial class MainWindow : Window
     readonly DispatcherTimer timer;
     readonly ProfileKeeper profile;
     readonly Action openSetup, nextTheme;
-    ProfileBar bar = null!;
+    PadBar bar = null!;
     Button size = null!;
     Page current;
     bool greeted;
@@ -46,7 +46,6 @@ partial class MainWindow : Window
         };
         Activated += (_, _) => Motion.Awake(IsVisible);
         Deactivated += (_, _) => Motion.Awake(false);
-        Root.SizeChanged += (_, _) => FitBar();
         Side.SizeChanged += (_, _) => MovePill(nav[Place(current)], false);
         StateChanged += (_, _) =>
         {
@@ -80,7 +79,11 @@ partial class MainWindow : Window
         Brand.Children.Add(brand);
         brand.ToolTip = L.T("Home", "Utama");
         AutomationProperties.SetName(brand, L.T("NyaPad, go to Home", "NyaPad, ke Utama"));
-        bar = new ProfileBar(profile, () => Open(Page.Home), () => Open(Page.Profiles));
+        bar = new PadBar(profile, by =>
+        {
+            Refresh();
+            Motion.Enter(PageHost, by * 60);
+        });
         Bar.Content = bar.View;
         SetWindowButtons();
         Open(open);
@@ -95,14 +98,10 @@ partial class MainWindow : Window
         var place = Place(page);
         foreach (var (p, b) in nav) AutomationProperties.SetName(b, p == place ? L.T($"{names[p]}, open now", $"{names[p]}, sedang dibuka") : names[p]);
         MovePill(nav[place], changed);
-        FitBar();
         if (changed) pages[page].Enter();
 
         Refresh();
     }
-
-    // On a small home page the controllers need the room, and the profiles are in the menu too
-    void FitBar() => Bar.Show(current != Page.Setup && !(current == Page.Home && Root.ActualHeight is > 0 and < 620));
 
     // A controller and its settings are opened from the home page, so they belong to it
     static Page Place(Page page) => page is Page.Control or Page.Pad ? Page.Home : page;
@@ -124,7 +123,6 @@ partial class MainWindow : Window
         if (!greeted) Cover.Content = new Intro(() => Cover.Content = null);
         greeted = true;
         pages[current].Enter(delay);
-        Motion.Enter(bar.View, 0, 90, delay + 250);
     }
 
     internal Page CurrentPage => current;
@@ -161,7 +159,8 @@ partial class MainWindow : Window
         var now = status();
         pages[current].Show(now);
         Tell(now);
-        bar.Show(atHome: current == Page.Home);
+        // The other pages are not about one controller
+        Bar.Show(current is Page.Pad or Page.Control && bar.Show(now));
     }
 
     // For screen readers, on every page

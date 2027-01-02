@@ -41,10 +41,17 @@ sealed class CheckCard
     /// <summary>Shows these measurements; for the pictures.</summary>
     public void Use(StickDrift left, StickDrift right) => (drift, applied) = ((left, right), false);
 
+    uint? tested; // the controller the results are about
+
     bool Testing => drift is { } d && !(d.Left.Done && d.Right.Done);
 
     public void Show(EngineStatus s)
     {
+        if (s.Pad is { } pad && pad.Id != tested)
+        {
+            if (tested != null) (drift, applied) = (null, false); // what was measured is about the other one
+            tested = pad.Id;
+        }
         if (s.Pad == null && Testing) drift = null; // a lost controller looks like a stick at rest
         if (drift is { } d)
         {
