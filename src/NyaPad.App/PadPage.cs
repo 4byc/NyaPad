@@ -72,7 +72,7 @@ sealed class PadPage : IPage
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
         tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), bothSticks, () => links.Control(ControlSection.Sticks)));
         tiles.Add(triggers = new Tile("Trigger", pulled, () => links.Control(ControlSection.Sticks)));
-        tiles.Add(touchpad = new Tile(L.T("Touchpad", "Touchpad"), touch, () => links.Control(ControlSection.Touchpad)), isWide: true);
+        tiles.Add(touchpad = new Tile(L.T("Touchpad", "Touchpad"), touch, () => links.Control(ControlSection.Touchpad)));
         View = Ui.Stack(header, tiles);
     }
 
@@ -120,11 +120,8 @@ sealed class PadPage : IPage
         picker!.SelectedIndex = Array.IndexOf(choices, number == 1 ? profile.Active.Id : profile.HasOwn(number) ? profile.Of(number).Id : null);
         filling = false;
 
-        var kind = PadView.KindOf(known);
         light.View.Show(known?.HasLight != false);
-        triggers.View.Show(kind == PadKind.DualSense);
         touchpad.View.Show(known?.HasTouchpad ?? true);
-        tiles.Wide(touchpad, kind != PadKind.DualSense);
         pad.For(known);
         ShowTiles(s, native);
     }

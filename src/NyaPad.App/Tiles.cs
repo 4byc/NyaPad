@@ -44,11 +44,6 @@ sealed class TileGrid : Panel
         Children.Add(tile.View);
     }
 
-    public void Wide(Tile tile, bool on)
-    {
-        if (on ? wide.Add(tile.View) : wide.Remove(tile.View)) InvalidateMeasure();
-    }
-
     (Rect[] Places, double Height) Layout(double width)
     {
         var parts = width < Narrow ? 2 : 4;

@@ -4,7 +4,7 @@ using NyaPad.Core;
 
 namespace NyaPad.App;
 
-/// <summary>How the triggers of a DualSense push back.</summary>
+/// <summary>How the triggers feel: real on a DualSense, imitated with rumble on others.</summary>
 sealed class TriggerCard
 {
     public static string Name(TriggerMode mode) => Modes.First(m => m.Mode == mode).Name;
@@ -16,6 +16,7 @@ sealed class TriggerCard
     readonly Slider strength = Ui.Bar(L.T("Trigger strength", "Kekuatan trigger"), 100, 5);
     readonly TextBlock strengthText = Ui.T("", fg: Theme.Muted);
     readonly DockPanel strengthRow;
+    readonly TextBlock title = Ui.T("", 15, bold: true), about = Ui.T("", 12.5, Theme.Muted, top: 2);
 
     public FrameworkElement View { get; }
 
@@ -34,11 +35,24 @@ sealed class TriggerCard
         strength.ValueChanged += (_, _) => Set(t => t with { Strength = (int)Math.Round(strength.Value) });
         strengthRow = Ui.Row(L.T("Strength", "Kekuatan"), strength, strengthText);
         View = Ui.Card(Ui.Stack(
-            Ui.T(L.T("Adaptive triggers", "Adaptive trigger"), 15, bold: true),
-            Ui.T(L.T("DualSense only. The feel is always the same; games can't change it here. For a game's own effects use Original mode with USB.", "Khusus DualSense. Rasanya selalu sama, game tidak bisa mengubahnya di sini. Untuk efek dari gamenya sendiri, pakai mode Asli dengan USB."), 12.5, Theme.Muted, top: 2),
+            title,
+            about,
             Ui.Row("L2", Ui.Wrap(left)),
             Ui.Row("R2", Ui.Wrap(right)),
             strengthRow));
+    }
+
+    /// <summary>Whether the controller has adaptive triggers itself.</summary>
+    public void Has(bool adaptive, TriggerSettings t)
+    {
+        title.Text = adaptive ? L.T("Adaptive triggers", "Adaptive trigger") : L.T("Trigger effects", "Efek trigger");
+        about.Text = adaptive
+            ? L.T("The feel is always the same; games can't change it here. For a game's own effects use Original mode with USB. Controllers without adaptive triggers imitate it with rumble.", "Rasanya selalu sama, game tidak bisa mengubahnya di sini. Untuk efek dari gamenya sendiri, pakai mode Asli dengan USB. Controller tanpa adaptive trigger menirunya dengan getaran.")
+            : L.T("Imitated with rumble, so you feel it in the grips. It comes from NyaPad and not from the game: gun kicks on every pull, vibration lasts while you hold.", "Ditiru dengan getaran, jadi terasa di pegangan. Efeknya dari NyaPad, bukan dari game: Pelatuk menghentak tiap ditarik, Bergetar selama ditahan.")
+              + (TriggerMode.Heavy == t.Left || TriggerMode.Heavy == t.Right ? L.T(" Heavy only works on a DualSense.", " Berat hanya bekerja di DualSense.") : "");
+        // Chosen for a DualSense with the same profile, it stays visible
+        left[(int)TriggerMode.Heavy].Show(adaptive || t.Left == TriggerMode.Heavy);
+        right[(int)TriggerMode.Heavy].Show(adaptive || t.Right == TriggerMode.Heavy);
     }
 
     public void Fill(TriggerSettings t)

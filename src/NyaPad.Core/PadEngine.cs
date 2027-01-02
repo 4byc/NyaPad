@@ -89,6 +89,8 @@ public sealed class PadEngine(
         public TimeSpan RepeatLight; // a controller can miss a command, and a steady light would never be sent again
         public (byte Large, byte Small)? Asked; // what the game wants now, before the strength setting
         public TimeSpan? TestEnds;
+        public readonly TriggerFeel Feel = new();
+        public (byte Large, byte Small) Felt; // the imitated trigger effect that is on now
     }
 
     /// <summary>The controllers were shown again by hand after a failure.</summary>
@@ -146,15 +148,27 @@ public sealed class PadEngine(
 
         IEnumerable<Live> Active() => pads.Values.Where(l => session.IsActive(l.Pad.Id));
 
-        void Rumble(Live l, byte large, byte small)
+        // The game's rumble or the test, and the imitated trigger effect: the stronger one wins
+        void Rumble(Live l)
         {
-            var p = l.Profile;
-            source.Rumble(l.Pad.Id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
+            if (l.Mode == OutputMode.Native) return;
+            var (large, small) = l.TestEnds != null ? (TestStrength, TestStrength) : l.Asked ?? default;
+            source.Rumble(l.Pad.Id, Math.Max(ProfileMapper.Rumble(large, l.Profile), l.Felt.Large), Math.Max(ProfileMapper.Rumble(small, l.Profile), l.Felt.Small));
         }
 
-        void RumbleAsAsked(Live l)
+        void RumbleOff(Live l)
         {
-            if (l.Mode != OutputMode.Native) Rumble(l, l.Asked?.Large ?? 0, l.Asked?.Small ?? 0);
+            (l.Asked, l.Felt) = (null, default);
+            source.Rumble(l.Pad.Id, 0, 0);
+        }
+
+        void FeelTriggers(Live l)
+        {
+            if (l.Pad.HasTriggers) return; // it has the real thing
+            var felt = l.Feel.Update(l.Input, l.Mode != OutputMode.Native && session.IsActive(l.Pad.Id) ? l.Profile.Triggers : TriggerSettings.Off, clock.Elapsed);
+            if (felt == l.Felt) return;
+            l.Felt = felt;
+            Rumble(l);
         }
 
         void ShowLight()
@@ -230,8 +244,7 @@ public sealed class PadEngine(
             {
                 if (p.Active is not { } id) continue;
                 // The game loses its controller, so its "stop" would never arrive
-                pads[id].Asked = null;
-                source.Rumble(id, 0, 0);
+                RumbleOff(pads[id]);
                 if (Next(p.Number) != OutputMode.Native || id != session.ActiveId) continue;
                 // Nothing of ours may stay on in the controller or the mouse
                 mouse.Hold(MouseButtons.None);
@@ -302,7 +315,7 @@ public sealed class PadEngine(
                 if (ReferenceEquals(next, l.Profile)) continue;
                 var strength = l.Profile.Rumble;
                 l.Profile = next;
-                if (next.Rumble != strength && l.Asked != null) RumbleAsAsked(l);
+                if (next.Rumble != strength && l.Asked != null) Rumble(l);
             }
         }
 
@@ -366,11 +379,7 @@ public sealed class PadEngine(
                 status = status with { Problem = L.T("The players couldn't be swapped. Close HidHide Configuration Client if it's open, then try again.", "Pemainnya gagal ditukar. Tutup HidHide Configuration Client kalau sedang terbuka, lalu coba lagi.") };
                 return;
             }
-            foreach (var l in Active())
-            {
-                l.Asked = null; // that was for the player it was before
-                source.Rumble(l.Pad.Id, 0, 0);
-            }
+            foreach (var l in Active()) RumbleOff(l); // that was for the player it was before
             log?.Invoke($"Player {from.Number} is player {number} now");
             ShowActive();
             foreach (var l in Active()) Send(l);
@@ -445,7 +454,7 @@ public sealed class PadEngine(
         {
             var l = pads[id];
             l.Asked = (large, small);
-            Rumble(l, large, small);
+            Rumble(l);
         };
 
         status = status with { State = EngineState.Running, Problem = lasting, Output = session.Mode };
@@ -481,8 +490,8 @@ public sealed class PadEngine(
                     foreach (var id in order.Pad is { } one ? [one] : Active().Select(l => l.Pad.Id).ToArray()) TurnOffNow(id);
                 else if ((order.Pad ?? session.ActiveId) is { } shaken && pads.TryGetValue(shaken, out var l) && l.Mode != OutputMode.Native)
                 {
-                    Rumble(l, TestStrength, TestStrength);
                     l.TestEnds = clock.Elapsed + TestLength;
+                    Rumble(l);
                 }
             }
             TurnOffUnused();
@@ -491,8 +500,9 @@ public sealed class PadEngine(
                 if (l.TestEnds <= clock.Elapsed)
                 {
                     l.TestEnds = null;
-                    RumbleAsAsked(l);
+                    Rumble(l);
                 }
+                FeelTriggers(l);
                 if (l.Click.Due <= clock.Elapsed && session.IsActive(l.Pad.Id)) Send(l);
             }
             mouse.Tick(clock.Elapsed);
@@ -545,6 +555,7 @@ public sealed class PadEngine(
         finally
         {
             mouse.Hold(MouseButtons.None);
+            foreach (var l in pads.Values.Where(l => l.Felt != default)) source.Rumble(l.Pad.Id, 0, 0);
             foreach (var l in pads.Values.Where(l => l.SentTriggers != TriggerSettings.Off)) source.SetTriggers(l.Pad.Id, TriggerSettings.Off); // they would stay stiff
         }
         log?.Invoke($"Engine stopped after {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} inputs, average {total.AverageMs:0.000} ms, maximum {total.MaxMs:0.00} ms");

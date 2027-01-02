@@ -62,7 +62,7 @@ static class Screenshots
             Picture(window, Path.Combine(folder, $"gamepad-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"gamepad-{name}-kecil.png"), 704, 611);
             window.Open(Page.Control);
-            ((ControlPage)window.PageOf(Page.Control)).Open(name == "lain" ? ControlSection.Touchpad : ControlSection.General);
+            ((ControlPage)window.PageOf(Page.Control)).Open(name switch { "lain" => ControlSection.Touchpad, "lima" => ControlSection.General, _ => ControlSection.Sticks });
             Picture(window, Path.Combine(folder, $"kontrol-{name}.png"), 1124, 731);
         }
     }

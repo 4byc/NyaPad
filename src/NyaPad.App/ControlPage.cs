@@ -100,6 +100,7 @@ sealed class ControlPage : IPage
         tabs.Show((int)ControlSection.Light, pad?.HasLight ?? true);
         tabs.Show((int)ControlSection.Touchpad, touchpad || motion, touchpad && motion ? L.T("Touchpad and motion", "Touchpad dan gerak") : touchpad ? "Touchpad" : L.T("Motion", "Gerak"));
         touch.Has(touchpad, motion);
+        triggers.Has(pad == null || PadView.KindOf(pad) == PadKind.DualSense, p.Triggers);
         rows.First(r => r.From == PadInput.Touchpad).Frame.Show(touchpad);
         if (p != shown) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;

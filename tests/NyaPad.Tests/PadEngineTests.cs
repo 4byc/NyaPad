@@ -607,6 +607,50 @@ public sealed class PadEngineTests : IDisposable
         Assert.Equal([(2u, gun), (2u, gun), (2u, TriggerSettings.Off), (2u, gun), (2u, TriggerSettings.Off)], source.Triggers);
     }
 
+    static readonly TriggerSettings Buzz = new() { Right = TriggerMode.Vibration, Strength = 100 };
+    static readonly PadState Pulled = new() { RightTrigger = 32767 };
+
+    [Fact]
+    public void Trigger_effect_is_imitated_and_the_stronger_rumble_wins()
+    {
+        engine.Profile = new Profile { Rumble = 50, Triggers = Buzz };
+        StartWithPad();
+        source.Do(s => s.Send(1, Pulled));
+        Wait(_ => source.Rumbles.LastOrDefault() == (85, 255));
+        virtualPad!.Shake(200, 100);
+        Wait(_ => source.Rumbles.Last() == (100, 255)); // the game's at half strength
+        source.Do(s => s.Send(1, default));
+        Wait(_ => source.Rumbles.Last() == (100, 50));
+        Assert.Empty(source.Triggers);
+    }
+
+    [Fact]
+    public void Imitated_trigger_effect_stops_with_the_mode_and_with_the_engine()
+    {
+        engine.Profile = new Profile { Triggers = Buzz };
+        StartWithPad();
+        source.Do(s => s.Send(1, Pulled));
+        Wait(_ => source.Rumbles.LastOrDefault() == (85, 255));
+        engine.Profile = engine.Profile with { Output = OutputMode.Native };
+        Wait(_ => source.Rumbles.Last() == (0, 0));
+        engine.Profile = engine.Profile with { Output = OutputMode.Xbox };
+        Wait(_ => source.Rumbles.Last() == (85, 255)); // still held
+        engine.Stop();
+        Assert.Equal((0, 0), source.Rumbles.Last());
+    }
+
+    [Fact]
+    public void A_real_adaptive_trigger_is_not_imitated_too()
+    {
+        engine.Profile = new Profile { Triggers = Buzz };
+        engine.Start();
+        source.Do(s => s.Connect(Pad with { HasTriggers = true }));
+        source.Do(s => s.Send(1, Pulled));
+        Wait(s => s.Input.RightTrigger > 0);
+        Thread.Sleep(50);
+        Assert.Empty(source.Rumbles);
+    }
+
     [Fact]
     public void A_color_for_a_player_waits_until_several_play()
     {
