@@ -33,3 +33,24 @@ public sealed class BatteryAlert
             : L.T($"{pad.Name} has {battery}% battery left. Time to plug it in.", $"Baterai {pad.Name} tinggal {battery}%. Waktunya dicas.");
     }
 }
+
+/// <summary>The same for every connected controller. With several, the text says which player.</summary>
+public sealed class BatteryAlerts
+{
+    readonly Dictionary<string, BatteryAlert> alerts = [];
+
+    public IReadOnlyList<string> Next(EngineStatus s, TimeSpan now)
+    {
+        var connected = s.Players.Where(p => p.Connected).ToDictionary(p => p.Pad.InstanceId);
+        foreach (var id in connected.Keys) alerts.TryAdd(id, new BatteryAlert());
+        List<string> texts = [];
+        foreach (var (id, alert) in alerts)
+        {
+            var one = connected.TryGetValue(id, out var p)
+                ? s with { Pad = connected.Count > 1 ? p.Pad with { Name = $"P{p.Number} {p.Pad.Name}" } : p.Pad, Battery = p.Battery, Charging = p.Charging }
+                : s with { Pad = null };
+            if (alert.Next(one, now) is { } text) texts.Add(text);
+        }
+        return texts;
+    }
+}

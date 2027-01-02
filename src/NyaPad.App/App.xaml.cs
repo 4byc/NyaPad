@@ -20,7 +20,7 @@ partial class App : Application
 
     readonly AppLog log = new(Path.Combine(Data, "nyapad.log"));
     readonly EngineAlert alert = new();
-    readonly BatteryAlert batteryAlert = new();
+    readonly BatteryAlerts batteryAlerts = new();
     readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     SingleInstance? single;
     IDisposable? quitting;
@@ -85,30 +85,32 @@ partial class App : Application
             engine?.Stop();
         };
 
-        engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes) };
+        engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write, settings.OtherPads), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes), PlayerColors = settings.PlayerColors ?? [] };
         var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
         profile.Load();
         if (store.Problem != null) log.Write(store.Problem);
         new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
+        var players = new PlayerLinks(engine.SetNumber, id => engine.TestRumble(id), id => engine.Disconnect(id),
+            n => settings.PlayerColors?.TryGetValue(n, out var c) == true ? c : null, SetPlayerColor);
         ControlPage? controls = null; // the last one made, to open the new one at the same part
         window = new MainWindow(() => engine.Status, Pages(), profile, () => openSetup(), NextTheme);
 
         Dictionary<Page, IPage> Pages()
         {
             var setup = new SetupPage(engine.Start, FinishSetup);
-            var control = new ControlPage(profile, engine.TestRumble, GoHome);
+            var control = new ControlPage(profile, () => engine.TestRumble(), GoHome);
             if (controls != null) control.Open(controls.Section);
             controls = control;
             openSetup = OpenSetup;
             return new()
             {
-                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, engine.Disconnect, OpenControl), () => store.Problem),
+                [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => engine.Disconnect(), OpenControl, players), () => store.Problem),
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice, settings.OtherPads, SetOtherPads),
             };
 
             void GoHome() => window!.Open(Page.Home);
@@ -143,6 +145,25 @@ partial class App : Application
             settings.Save(SettingsFile);
         }
 
+        void SetPlayerColor(int number, Rgb? color)
+        {
+            var colors = new Dictionary<int, Rgb>(settings.PlayerColors ?? []);
+            if (color is { } c) colors[number] = c;
+            else colors.Remove(number);
+            settings = settings with { PlayerColors = colors };
+            engine!.PlayerColors = colors;
+            settings.Save(SettingsFile);
+        }
+
+        void SetOtherPads(bool on)
+        {
+            settings = settings with { OtherPads = on };
+            settings.Save(SettingsFile);
+            var running = engine!.Status.State == EngineState.Running;
+            engine.Stop(); // it looks for controllers only at its start
+            if (running) engine.Start();
+        }
+
         void SetBatteryNotice(bool on)
         {
             settings = settings with { BatteryNotice = on };
@@ -164,7 +185,7 @@ partial class App : Application
         void NextTheme() => SetTheme(Theme.Names[(Theme.Names.ToList().IndexOf(Theme.Name) + 1) % Theme.Names.Count]);
 
         window.HiddenToTray += ShowTrayHint;
-        tray = new TrayIcon(ShowWindow, Exit, engine.Disconnect, profile);
+        tray = new TrayIcon(ShowWindow, Exit, () => engine.Disconnect(), profile);
         single!.OnShowRequested(ShowWindow);
         quitting = QuitRequest.Listen(() => Dispatcher.BeginInvoke(Exit));
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
@@ -190,11 +211,10 @@ partial class App : Application
         var status = engine!.Status;
         tray!.Show(status);
         if (alert.Next(status) is { } text && !window!.IsActive) tray.Say(text);
-        if (batteryAlert.Next(status, clock.Elapsed) is { } low && settings.BatteryNotice)
-        {
-            log.Write($"Battery notice at {status.Battery}%");
-            tray.Say(low);
-        }
+        var low = batteryAlerts.Next(status, clock.Elapsed);
+        if (low.Count == 0 || !settings.BatteryNotice) return;
+        log.Write("Battery notice: " + string.Join(", ", status.Players.Select(p => $"P{p.Number} {p.Battery}%")));
+        tray.Say(string.Join("\n", low));
     }
 
     void FinishSetup(bool goHome)

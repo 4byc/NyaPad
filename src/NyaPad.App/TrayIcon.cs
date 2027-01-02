@@ -44,7 +44,7 @@ sealed class TrayIcon : IDisposable
                 profiles.DropDownItems.Add(new Forms.ToolStripMenuItem(p.Title.Replace("&", "&&"), null, (_, _) => profile.Select(p.Id)) { Checked = p.Id == profile.Active.Id });
         };
         menu.Items.Add(profiles);
-        var off = menu.Items.Add(L.T("Disconnect controller", "Putuskan controller"), null, (_, _) => disconnect());
+        var off = menu.Items.Add(L.T("Disconnect controllers", "Putuskan controller"), null, (_, _) => disconnect());
         menu.Opening += (_, _) => off.Enabled = canDisconnect;
         menu.Items.Add(L.T("Exit", "Keluar"), null, (_, _) => exit());
         icon.ContextMenuStrip = menu;
@@ -52,7 +52,7 @@ sealed class TrayIcon : IDisposable
 
     public void Show(EngineStatus status)
     {
-        canDisconnect = status.Pad is { IsBluetooth: true };
+        canDisconnect = status.Players.Any(p => p is { Connected: true, Pad.IsBluetooth: true });
         var text = "NyaPad: " + StatusText.Headline(status);
         if (status is { Pad: not null, Battery: { } battery }) text += $" ({battery}%)";
         if (icon.Text != text) icon.Text = text;

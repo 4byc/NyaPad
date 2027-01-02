@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace NyaPad.Core;
@@ -17,7 +18,8 @@ public sealed class PadEngine(
 
     readonly EngineTiming timing = timing ?? EngineTiming.Default;
     volatile Profile profile = Profile.Default;
-    volatile bool testRumble, disconnect;
+    readonly ConcurrentQueue<(Order What, uint? Pad, int Number)> orders = new();
+    volatile IReadOnlyDictionary<int, Rgb> playerColors = new Dictionary<int, Rgb>();
     long idleTicks; // 0 = never
     volatile EngineStatus status = new(EngineState.Stopped);
     Thread? thread;
@@ -49,11 +51,35 @@ public sealed class PadEngine(
         if (!thread.Join(StopLimit)) log?.Invoke("Engine did not stop in time");
     }
 
-    /// <summary>Shakes the controller for a moment at the strength the profile allows.</summary>
-    public void TestRumble() => testRumble = true;
+    enum Order { Rumble, Disconnect, Number }
 
-    /// <summary>Switches the active controller off if it is connected by Bluetooth. Its PS button turns it on again.</summary>
-    public void Disconnect() => disconnect = true;
+    /// <summary>The light color of a player, by number. The others have the color of the profile.</summary>
+    public IReadOnlyDictionary<int, Rgb> PlayerColors { get => playerColors; set => playerColors = value; }
+
+    /// <summary>Shakes a controller for a moment at the strength the profile allows. Without an id the first player's.</summary>
+    public void TestRumble(uint? pad = null) => orders.Enqueue((Order.Rumble, pad, 0));
+
+    /// <summary>Switches a controller off if it is connected by Bluetooth, or without an id all of them. The PS button turns it on again.</summary>
+    public void Disconnect(uint? pad = null) => orders.Enqueue((Order.Disconnect, pad, 0));
+
+    /// <summary>Makes this controller the player with this number; who had it gets the old one.</summary>
+    public void SetNumber(uint pad, int number) => orders.Enqueue((Order.Number, pad, number));
+
+    /// <summary>A connected controller. Only used by the engine's thread.</summary>
+    sealed class Live(PadInfo pad, TimeSpan now)
+    {
+        public readonly PadInfo Pad = pad;
+        public readonly IdleWatch Watch = new(now);
+        public TouchClick Click = new();
+        public PadState Input;
+        public bool FirstState = true, Touched, Charging, Pressed;
+        public int? Battery;
+        public Rgb? SentLight;
+        public TriggerSettings SentTriggers = TriggerSettings.Off;
+        public TimeSpan RepeatLight; // a controller can miss a command, and a steady light would never be sent again
+        public (byte Large, byte Small)? Asked; // what the game wants now, before the strength setting
+        public TimeSpan? TestEnds;
+    }
 
     /// <summary>The controllers were shown again by hand after a failure.</summary>
     public void MarkRestored()
@@ -94,59 +120,58 @@ public sealed class PadEngine(
         var total = new LatencyMeter(); // for the log
         var (rounds, polls, lights) = (new LatencyMeter(), new LatencyMeter(), new LatencyMeter()); // for the log
         var roundStart = TimeSpan.Zero;
-        uint? measured = null;
-        var firstState = false;
-        var touched = false; // for the log
+        uint? first = null; // the first player's controller, as last shown
         var nextDelay = TimeSpan.Zero;
-        var pads = new Dictionary<uint, PadInfo>();
-        var watches = new Dictionary<uint, IdleWatch>();
+        var pads = new Dictionary<uint, Live>();
         var idleOff = IdleOff;
-        disconnect = false;
+        orders.Clear();
         var lasting = parts.DamagedLedger is { } file
             ? L.T($"The list of hidden controllers was damaged and moved to {file}. If games can't see the controller, untick it in HidHide Configuration Client.", $"Catatan controller tersembunyi rusak dan dipindah ke {file}. Kalau controllermu tidak terlihat di game, hapus centangnya di HidHide Configuration Client.")
             : null;
 
-        (uint Pad, Rgb Color)? sentLight = null;
         (uint Pad, bool On)? sentMotion = null;
         var mouse = new MouseControl(parts.Mouse);
-        var click = new TouchClick();
-        var charging = false;
         var nextLight = TimeSpan.Zero;
-        var repeatLight = TimeSpan.Zero; // a controller can miss a command, and a steady light would never be sent again
 
-        (uint Pad, byte Large, byte Small)? asked = null; // what the game wants now, before the strength setting
-        void Rumble(uint id, byte large, byte small)
+        IEnumerable<Live> Active() => pads.Values.Where(l => session.IsActive(l.Pad.Id));
+
+        void Rumble(Live l, byte large, byte small)
         {
             var p = profile;
-            source.Rumble(id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
+            source.Rumble(l.Pad.Id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
         }
 
-        void RumbleAsAsked()
+        void RumbleAsAsked(Live l)
         {
-            if (session.ActiveId is not { } id || session.Mode == OutputMode.Native) return;
-            var (large, small) = asked is { } a && a.Pad == id ? (a.Large, a.Small) : ((byte)0, (byte)0);
-            Rumble(id, large, small);
+            if (session.Mode != OutputMode.Native) Rumble(l, l.Asked?.Large ?? 0, l.Asked?.Small ?? 0);
         }
 
         void ShowLight()
         {
             nextLight = clock.Elapsed + LightInterval;
-            if (session.Mode == OutputMode.Native || session.ActiveId is not { } id) return;
-            var color = LightEffect.At(profile.Light, clock.Elapsed, status.Battery, charging);
-            if (sentLight == (id, color) && clock.Elapsed < repeatLight) return;
-            sentLight = (id, color);
-            repeatLight = clock.Elapsed + timing.LightRepeat;
-            source.SetLight(id, color);
-            status = status with { Light = color };
+            if (session.Mode == OutputMode.Native) return;
+            var several = session.Players.Count() > 1;
+            foreach (var player in session.Players)
+            {
+                if (player.Active is not { } id) continue;
+                var (l, light) = (pads[id], profile.Light);
+                if (several && playerColors.TryGetValue(player.Number, out var own)) light = light with { Color = own, Mode = light.Mode == LightMode.Rainbow ? LightMode.Solid : light.Mode };
+                var color = LightEffect.At(light, clock.Elapsed, l.Battery, l.Charging);
+                if (id == session.ActiveId && status.Light != color) status = status with { Light = color };
+                if (!l.Pad.HasLight || l.SentLight == color && clock.Elapsed < l.RepeatLight) continue;
+                (l.SentLight, l.RepeatLight) = (color, clock.Elapsed + timing.LightRepeat);
+                source.SetLight(id, color);
+            }
         }
 
-        // Sends what is pressed on the active controller to the game and the mouse
-        void Send(uint id, in PadState state)
+        // Sends what is pressed on a controller to the game, and the first player's touches to the mouse
+        void Send(Live l)
         {
             if (session.Mode == OutputMode.Native) return; // games read the controller themselves
-            var p = profile;
-            var touch = click.Update(state, p.Touchpad, clock.Elapsed);
-            session.OnState(id, ProfileMapper.Map(state, p, touch));
+            var (p, state) = (profile, l.Input);
+            var touch = l.Click.Update(state, p.Touchpad, clock.Elapsed);
+            session.OnState(l.Pad.Id, ProfileMapper.Map(state, p, touch));
+            if (l.Pad.Id != session.ActiveId) return;
             mouse.Touch(state.Touch, p.Touchpad, state.Second, clock.Elapsed, (state.Buttons & PadButtons.Touchpad) != 0);
             mouse.Hold(touch switch
             {
@@ -157,12 +182,24 @@ public sealed class PadEngine(
             });
         }
 
+        void ShowTriggers()
+        {
+            var wanted = session.Mode == OutputMode.Native ? TriggerSettings.Off : profile.Triggers;
+            foreach (var l in pads.Values)
+            {
+                if (!l.Pad.HasTriggers || l.SentTriggers == wanted) continue;
+                l.SentTriggers = wanted;
+                source.SetTriggers(l.Pad.Id, wanted);
+            }
+        }
+
         // The sensor adds a lot of Bluetooth traffic, so it is on only while it is used
         void ShowMotion()
         {
             if (session.ActiveId is not { } id) return;
             var on = profile.Gyro.Mode != GyroMode.Off && session.Mode != OutputMode.Native;
             if (sentMotion == (id, on) || (sentMotion?.Pad != id && !on)) return;
+            if (sentMotion is { On: true } old && old.Pad != id && pads.ContainsKey(old.Pad)) source.SetMotion(old.Pad, false); // another player is the first one now
             sentMotion = (id, on);
             source.SetMotion(id, on);
         }
@@ -170,8 +207,11 @@ public sealed class PadEngine(
         void ChangeMode(OutputMode next)
         {
             // The game loses its controller, so its "stop" would never arrive
-            asked = null;
-            if (session.ActiveId is { } shaking) source.Rumble(shaking, 0, 0);
+            foreach (var l in Active())
+            {
+                l.Asked = null;
+                source.Rumble(l.Pad.Id, 0, 0);
+            }
             try
             {
                 if (next == OutputMode.Native)
@@ -181,9 +221,10 @@ public sealed class PadEngine(
                     mouse.Reset();
                     if (session.ActiveId is { } id) source.SetMotion(id, false);
                     sentMotion = null;
-                    sentLight = null;
+                    foreach (var l in pads.Values) l.SentLight = null;
                 }
                 session.SetMode(next);
+                ShowTriggers();
                 status = status with { Output = session.Mode, Problem = lasting };
                 log?.Invoke($"Output: {next}");
             }
@@ -197,7 +238,7 @@ public sealed class PadEngine(
 
         // Until the active controller is switched off; null when that won't happen
         TimeSpan? IdleLeft() =>
-            idleOff > TimeSpan.Zero && !charging && session.ActiveId is { } id && pads[id].IsBluetooth ? watches[id].Left(clock.Elapsed, idleOff) : null;
+            idleOff > TimeSpan.Zero && session.ActiveId is { } id && pads[id] is { Charging: false, Pad.IsBluetooth: true } l ? l.Watch.Left(clock.Elapsed, idleOff) : null;
 
         void TurnOffUnused()
         {
@@ -205,51 +246,75 @@ public sealed class PadEngine(
             {
                 // A new time counts from now, not from the last press
                 idleOff = IdleOff;
-                foreach (var w in watches.Values) w.Use(clock.Elapsed);
+                foreach (var l in pads.Values) l.Watch.Use(clock.Elapsed);
             }
             if (idleOff <= TimeSpan.Zero) return;
-            foreach (var (id, w) in watches)
+            foreach (var (id, l) in pads)
             {
-                if (!w.IsIdle(clock.Elapsed, idleOff)) continue;
-                w.Use(clock.Elapsed); // also the time until the next try
-                if (!pads[id].IsBluetooth || source.IsCharging(id)) continue;
+                if (!l.Watch.IsIdle(clock.Elapsed, idleOff)) continue;
+                l.Watch.Use(clock.Elapsed); // also the time until the next try
+                if (!l.Pad.IsBluetooth || source.IsCharging(id)) continue;
                 log?.Invoke(source.TurnOff(id) ? $"Not used for {idleOff.TotalMinutes:0} minutes, turned off" : "Not used, but turning it off failed");
             }
         }
 
-        void TurnOffNow()
+        void TurnOffNow(uint id)
         {
-            if (session.ActiveId is not { } id || !pads[id].IsBluetooth) return;
+            if (!pads.TryGetValue(id, out var l) || !l.Pad.IsBluetooth) return;
             var done = source.TurnOff(id);
             log?.Invoke(done ? "Turned off by the user" : "Turning the controller off failed");
             if (!done) status = status with { Problem = L.T("The controller couldn't be turned off from here. Hold its PS button for about 10 seconds instead.", "Controller tidak bisa dimatikan dari sini. Tahan tombol PS-nya sekitar 10 detik.") };
         }
 
+        void ReadBattery(Live l) => (l.Battery, l.Charging) = (source.BatteryPercent(l.Pad.Id), source.IsCharging(l.Pad.Id));
+
+        void ShowPlayers()
+        {
+            List<PlayerStatus> players = [.. session.Players.Select(p => p.Active is { } id && pads[id] is var l
+                ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed)
+                : new PlayerStatus(p.Number, p.Pad, false, p.Plays))];
+            var main = session.ActiveId is { } active ? pads[active] : null;
+            status = status with { Players = players.SequenceEqual(status.Players) ? status.Players : players, Battery = main?.Battery, Charging = main?.Charging ?? false };
+        }
+
         void ShowActive()
         {
-            var active = session.ActiveId is { } id ? pads.GetValueOrDefault(id) : null;
-            charging = active != null && source.IsCharging(active.Id);
-            if (active != null && active.Id != measured)
+            var active = session.ActiveId is { } id ? pads[id] : null;
+            foreach (var l in pads.Values) ReadBattery(l);
+            if (active?.Pad.Id != first)
             {
-                (measured, firstState) = (active.Id, true);
-                delay.Reset();
+                first = active?.Pad.Id;
+                if (active != null) delay.Reset();
+                foreach (var l in pads.Values) l.Click = new TouchClick();
+                mouse.Reset();
+                mouse.Hold(MouseButtons.None);
+                status = status with { Input = active?.Input ?? default };
             }
-            click = new TouchClick();
-            mouse.Reset();
-            mouse.Hold(MouseButtons.None);
             status = status with
             {
-                Pad = active,
-                Battery = active == null ? null : source.BatteryPercent(active.Id),
-                Charging = charging,
+                Pad = active?.Pad,
                 WaitingForReturn = active == null && session.HasVirtualPad,
-                Input = default,
                 DelayMs = delay.AverageMs,
                 MaxDelayMs = delay.MaxMs,
                 IdleLeft = IdleLeft(),
             };
+            ShowPlayers();
             ShowLight();
             ShowMotion();
+            ShowTriggers();
+        }
+
+        void SwapNumbers(uint id, int number)
+        {
+            if (session.Players.FirstOrDefault(p => p.Active == id) is not { Number: > 0 } from || !session.Swap(from.Number, number)) return;
+            foreach (var l in Active())
+            {
+                l.Asked = null; // that was for the player it was before
+                source.Rumble(l.Pad.Id, 0, 0);
+            }
+            log?.Invoke($"Player {from.Number} is player {number} now");
+            ShowActive();
+            foreach (var l in Active()) Send(l);
         }
 
         source.Problem += text =>
@@ -269,53 +334,59 @@ public sealed class PadEngine(
                 status = status with { Problem = L.T($"{pad.Name} couldn't be hidden, so it isn't used yet. Close HidHide Configuration Client if it's open, then reconnect the controller.", $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya.") };
                 return;
             }
-            pads[pad.Id] = pad;
-            watches[pad.Id] = new IdleWatch(clock.Elapsed);
-            touched = false;
+            pads[pad.Id] = new Live(pad, clock.Elapsed);
             status = status with { Problem = lasting };
             ShowActive();
-            log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, {pad.InstanceId}");
+            log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, player {session.Players.FirstOrDefault(p => p.Active == pad.Id).Number}, {pad.InstanceId}");
         };
         source.Ready += id =>
         {
-            if (id != session.ActiveId) return;
-            sentLight = null;
+            if (!session.IsActive(id)) return;
+            pads[id].SentLight = null;
+            pads[id].SentTriggers = TriggerSettings.Off;
+            ShowTriggers();
             ShowLight();
         };
         source.Disconnected += id =>
         {
             session.OnDisconnected(id, clock.Elapsed);
-            watches.Remove(id);
             if (!pads.Remove(id)) return;
             ShowActive();
             log?.Invoke($"Disconnected, connections left: {pads.Count}");
         };
         source.StateChanged += (id, state, at) =>
         {
-            if (watches.TryGetValue(id, out var watch)) watch.See(state, clock.Elapsed);
-            if (id != session.ActiveId) return;
-            Send(id, state);
+            if (!pads.TryGetValue(id, out var l)) return;
+            l.Watch.See(state, clock.Elapsed);
+            l.Input = state;
+            if (!session.IsActive(id)) return;
+            Send(l);
             var ms = (source.NowNs - at) / 1e6;
-            if (firstState) firstState = false; // includes hiding the controller
+            var main = id == session.ActiveId;
+            if (l.FirstState) l.FirstState = false; // includes hiding the controller
             else
             {
-                delay.Add(ms);
+                if (main) delay.Add(ms);
                 total.Add(ms);
             }
-            if (state.Touch.Down && !touched) log?.Invoke("First touch on the touchpad");
-            if (!state.Touch.Down && (state.Buttons & PadButtons.Touchpad) != 0 && !touched) log?.Invoke("Touchpad clicked without a touch");
-            touched |= state.Touch.Down;
-            status = status with { Input = state };
+            if (state.Touch.Down && !l.Touched) log?.Invoke("First touch on the touchpad");
+            if (!state.Touch.Down && (state.Buttons & PadButtons.Touchpad) != 0 && !l.Touched) log?.Invoke("Touchpad clicked without a touch");
+            l.Touched |= state.Touch.Down;
+            if (main) status = status with { Input = state };
+            if (l.Pressed == (state.Buttons != 0)) return;
+            l.Pressed = !l.Pressed;
+            ShowPlayers();
         };
         source.Moved += (id, motion) =>
         {
-            if (Math.Max(Math.Abs(motion.Yaw), Math.Abs(motion.Pitch)) > HandMotion && watches.TryGetValue(id, out var watch)) watch.Use(clock.Elapsed);
+            if (Math.Max(Math.Abs(motion.Yaw), Math.Abs(motion.Pitch)) > HandMotion && pads.TryGetValue(id, out var l)) l.Watch.Use(clock.Elapsed);
             if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
         };
         session.RumbleRequested += (id, large, small) =>
         {
-            asked = (id, large, small);
-            Rumble(id, large, small);
+            var l = pads[id];
+            l.Asked = (large, small);
+            Rumble(l, large, small);
         };
 
         status = status with { State = EngineState.Running, Problem = lasting, Output = session.Mode };
@@ -325,7 +396,6 @@ public sealed class PadEngine(
         var nextConflicts = TimeSpan.Zero;
         Task<IReadOnlyList<string>>? conflicts = null;
         var applied = profile;
-        TimeSpan? testEnds = null;
         void Step()
         {
             var now = clock.Elapsed;
@@ -339,33 +409,38 @@ public sealed class PadEngine(
                 var strength = applied.Rumble;
                 applied = profile;
                 if (applied.Output != session.Mode) ChangeMode(applied.Output);
-                if (applied.Rumble != strength && asked != null) RumbleAsAsked();
-                if (session.ActiveId is { } held) Send(held, status.Input);
-                ShowMotion();
-            }
-            if (testRumble)
-            {
-                testRumble = false;
-                if (session.ActiveId is { } shaken && session.Mode != OutputMode.Native)
+                foreach (var l in Active())
                 {
-                    Rumble(shaken, TestStrength, TestStrength);
-                    testEnds = clock.Elapsed + TestLength;
+                    if (applied.Rumble != strength && l.Asked != null) RumbleAsAsked(l);
+                    Send(l);
+                }
+                ShowMotion();
+                ShowTriggers();
+            }
+            while (orders.TryDequeue(out var order))
+            {
+                if (order.What == Order.Number) SwapNumbers(order.Pad!.Value, order.Number);
+                else if (order.What == Order.Disconnect)
+                    foreach (var id in order.Pad is { } one ? [one] : Active().Select(l => l.Pad.Id).ToArray()) TurnOffNow(id);
+                else if ((order.Pad ?? session.ActiveId) is { } shaken && session.Mode != OutputMode.Native && pads.TryGetValue(shaken, out var l))
+                {
+                    Rumble(l, TestStrength, TestStrength);
+                    l.TestEnds = clock.Elapsed + TestLength;
                 }
             }
-            if (disconnect)
-            {
-                disconnect = false;
-                TurnOffNow();
-            }
             TurnOffUnused();
-            if (testEnds <= clock.Elapsed)
+            foreach (var l in pads.Values)
             {
-                testEnds = null;
-                RumbleAsAsked();
+                if (l.TestEnds <= clock.Elapsed)
+                {
+                    l.TestEnds = null;
+                    RumbleAsAsked(l);
+                }
+                if (l.Click.Due <= clock.Elapsed && session.IsActive(l.Pad.Id)) Send(l);
             }
             mouse.Tick(clock.Elapsed);
-            if (click.Due <= clock.Elapsed && session.ActiveId is { } tapped) Send(tapped, status.Input);
             session.Tick(clock.Elapsed);
+            if (session.Players.Count() != status.Players.Count) ShowPlayers(); // one who didn't return in time
             if (status.WaitingForReturn && !session.HasVirtualPad) status = status with { WaitingForReturn = false };
 
             if (clock.Elapsed >= nextLight)
@@ -384,11 +459,8 @@ public sealed class PadEngine(
             if (clock.Elapsed >= nextBattery)
             {
                 nextBattery = clock.Elapsed + timing.Battery;
-                if (session.ActiveId is { } id)
-                {
-                    charging = source.IsCharging(id);
-                    status = status with { Battery = source.BatteryPercent(id), Charging = charging };
-                }
+                foreach (var l in pads.Values) ReadBattery(l);
+                ShowPlayers();
             }
 
             // Listing processes takes many milliseconds, so it never happens on this thread.
@@ -416,6 +488,7 @@ public sealed class PadEngine(
         finally
         {
             mouse.Hold(MouseButtons.None);
+            foreach (var l in pads.Values.Where(l => l.SentTriggers != TriggerSettings.Off)) source.SetTriggers(l.Pad.Id, TriggerSettings.Off); // they would stay stiff
         }
         log?.Invoke($"Engine stopped after {clock.Elapsed:hh\\:mm\\:ss}, {total.Count} inputs, average {total.AverageMs:0.000} ms, maximum {total.MaxMs:0.00} ms");
         log?.Invoke($"Time between reads: average {rounds.AverageMs:0.00} ms, maximum {rounds.MaxMs:0.0} ms. Longest read {polls.MaxMs:0.0} ms, longest light change {lights.MaxMs:0.0} ms");

@@ -21,6 +21,7 @@ sealed class ControlPage : IPage
     readonly StickPart left, right;
     readonly CheckCard check;
     readonly TouchCard touch;
+    readonly TriggerCard triggers;
     readonly LightPage light;
     readonly OutputCard output;
     readonly FrameworkElement[] unused; // cards that do nothing in the original mode
@@ -46,6 +47,7 @@ sealed class ControlPage : IPage
 
         output = new OutputCard(Set);
         touch = new TouchCard(Set);
+        triggers = new TriggerCard(Set);
         light = new LightPage(profile);
         check = new CheckCard((l, r) => Set(p => p with
         {
@@ -64,14 +66,14 @@ sealed class ControlPage : IPage
                 Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble))));
-        unused = [buttons, shake, touch.View, sticks];
+        unused = [buttons, shake, touch.View, sticks, triggers.View];
 
         tabs = new Tabs("control",
             ("Mode", new Columns(output.View, shake)),
             (L.T("Light", "Lampu"), light.View),
             (L.T("Buttons", "Tombol"), buttons),
             (L.T("Touchpad and motion", "Touchpad dan gerak"), touch.View),
-            (L.T("Sticks", "Stik"), sticks),
+            (L.T("Sticks and triggers", "Stik dan trigger"), new Columns(sticks, triggers.View)),
             (L.T("Check", "Cek"), check.View));
         View = Ui.Stack(Ui.Head(L.T("Controls", "Kontrol"), back), tabs.Bar, notUsed, tabs.Content);
     }
@@ -105,6 +107,7 @@ sealed class ControlPage : IPage
         rumble.Value = p.Rumble;
         rumbleText.Text = p.Rumble == 0 ? L.T("Off", "Mati") : $"{p.Rumble}%";
         touch.Fill(p);
+        triggers.Fill(p.Triggers);
         left.Fill(p.LeftStick);
         right.Fill(p.RightStick);
         shown = p;

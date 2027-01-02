@@ -62,14 +62,16 @@ public sealed unsafe class SdlPadSource : IPadSource
     public ulong NowNs => SDL_GetTicksNS();
 
     readonly Action<string>? log;
+    readonly bool others;
     readonly CancellationTokenSource closing = new();
     readonly List<Task> asking = [];
     readonly ConcurrentQueue<uint> ready = new();
 
     /// <param name="log">May be called from another thread.</param>
-    public SdlPadSource(Action<string>? log = null)
+    /// <param name="others">Also use gamepads of other makers.</param>
+    public SdlPadSource(Action<string>? log = null, bool others = false)
     {
-        this.log = log;
+        (this.log, this.others) = (log, others);
         // Off by default, and then input stops as soon as a game has the focus.
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"u8);
         // SDL would otherwise catch Ctrl+C itself, and NyaPad would never get to restore the controller.
@@ -149,6 +151,13 @@ public sealed unsafe class SdlPadSource : IPadSource
             Problem?.Invoke(L.T("This controller's motion sensor can't be used.", "Sensor gerak controller ini tidak bisa dipakai."));
     }
 
+    public void SetTriggers(uint id, TriggerSettings triggers)
+    {
+        if (!open.TryGetValue(id, out var pad)) return;
+        fixed (byte* report = TriggerEffect.Report(triggers))
+            if (!SDL_SendGamepadEffect((SDL_Gamepad*)pad.Handle, (nint)report, 47)) log?.Invoke($"Triggers not set: {SDL_GetError()}");
+    }
+
     public bool TurnOff(uint id) =>
         open.TryGetValue(id, out var pad) && BluetoothAddress.Parse(SDL_GetGamepadSerial((SDL_Gamepad*)pad.Handle)) is { } address && BluetoothLink.Disconnect(address);
 
@@ -172,9 +181,10 @@ public sealed unsafe class SdlPadSource : IPadSource
 
     void Open(SDL_JoystickID id)
     {
-        if (PadModel.Name(SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id)) is not { } name) return;
-
-        var path = SDL_GetGamepadPathForID(id) ?? "";
+        var (vendor, product, path) = (SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id), SDL_GetGamepadPathForID(id) ?? "");
+        var known = PadModel.Name(vendor, product);
+        if (known == null && !(others && PadModel.CanUse(vendor, path))) return;
+        var name = known ?? SDL_GetGamepadNameForID(id) ?? "Gamepad";
         string instanceId;
         try
         {
@@ -196,8 +206,12 @@ public sealed unsafe class SdlPadSource : IPadSource
         }
         open[(uint)id] = new OpenPad { Handle = (nint)handle, ChangedAt = NowNs };
         var bluetooth = SDL_GetGamepadConnectionState(handle) == SDL_JoystickConnectionState.SDL_JOYSTICK_CONNECTION_WIRELESS;
-        Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle)));
-        if (!bluetooth) return;
+        var light = known != null || SDL_GetBooleanProperty(SDL_GetGamepadProperties(handle), "SDL.joystick.cap.rgb_led"u8, false);
+        Connected?.Invoke(new PadInfo((uint)id, name, instanceId, bluetooth, SDL_GetNumGamepadTouchpads(handle))
+        {
+            Serial = BluetoothAddress.Parse(SDL_GetGamepadSerial(handle))?.ToString("x12"), HasLight = light, HasTriggers = known?.StartsWith("DualSense") == true,
+        });
+        if (!bluetooth || known == null) return;
         asking.RemoveAll(t => t.IsCompleted);
         asking.Add(Task.Run(() =>
         {

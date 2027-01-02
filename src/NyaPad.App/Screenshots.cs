@@ -16,6 +16,8 @@ static class Screenshots
     {
         ["siap"] = Ready,
         ["dualsense"] = Ready with { Pad = new PadInfo(1, "DualSense", "A", false) },
+        ["dua"] = Ready with { Players = [Player(1, "DualShock 4", false, 80, charging: true), Player(2, "DualSense", true, 65, pressed: true)] },
+        ["lima"] = Ready with { Players = [Player(1, "DualShock 4", false, 80), Player(2, "DualSense", true, 65), Player(3, "DualShock 4", true, null, connected: false), Player(4, "Nintendo Switch Pro Controller", true, 40), Player(5, "DualSense Edge", true, 90, plays: false)] },
         ["menunggu"] = new(EngineState.Running),
         ["terputus"] = new(EngineState.Running, WaitingForReturn: true),
         ["bentrok"] = Ready with { Conflicts = ["DS4Windows", "reWASD"], Battery = 10 },
@@ -77,13 +79,18 @@ static class Screenshots
             .Select(a => new RunningProgram(a.Item1, a.Item2, Path.Combine(Environment.SystemDirectory, a.Item3), default) { Icon = Programs.Icon(Path.Combine(Environment.SystemDirectory, a.Item3)) }),
     ];
 
+    static readonly PlayerLinks Links = new((_, _) => { }, _ => { }, _ => { }, n => n == 2 ? new Rgb(255, 0, 0) : null, (_, _) => { });
+
+    static PlayerStatus Player(int n, string name, bool bluetooth, int? battery, bool connected = true, bool plays = true, bool pressed = false, bool charging = false) =>
+        new(n, new PadInfo((uint)n, name, "A" + n, bluetooth), connected, plays, battery, charging, pressed);
+
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {
-        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }), () => null),
+        [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }, Links), () => null),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }, false, _ => { }),
     }, Sample, () => { }, () => { });
 
     static void Pages(string folder)

@@ -16,7 +16,7 @@ interface IPage
 }
 
 /// <summary>What the home page can open.</summary>
-sealed record HomeLinks(Action Restart, Action Setup, Action Disconnect, Action<ControlSection> Control);
+sealed record HomeLinks(Action Restart, Action Setup, Action Disconnect, Action<ControlSection> Control, PlayerLinks Players);
 
 sealed class HomePage : IPage
 {
@@ -25,6 +25,7 @@ sealed class HomePage : IPage
     readonly Button action, disconnect;
     readonly TextBlock notice = Ui.T("");
     readonly Border noticeCard;
+    readonly PlayerList players;
     readonly FrameworkElement header;
     readonly TileGrid tiles = new();
     readonly Tile controller, light, mode, buttons, sticks, touchpad;
@@ -87,7 +88,8 @@ sealed class HomePage : IPage
         tiles.Add(buttons = new Tile(L.T("Buttons", "Tombol"), dpad, () => links.Control(ControlSection.Buttons)));
         tiles.Add(sticks = new Tile(L.T("Sticks", "Stik"), bothSticks, () => links.Control(ControlSection.Sticks)));
         tiles.Add(touchpad = new Tile(L.T("Touchpad and motion", "Touchpad dan gerak"), touch, () => links.Control(ControlSection.Touchpad)), isWide: true);
-        View = Ui.Stack(header, noticeCard, tiles);
+        players = new PlayerList(links.Players);
+        View = Ui.Stack(header, noticeCard, players.View, tiles);
     }
 
     public void Enter(int delayMs = 0)
@@ -115,7 +117,8 @@ sealed class HomePage : IPage
             _ => null,
         };
         action.Show(button != null);
-        disconnect.Show(s.Pad is { IsBluetooth: true });
+        disconnect.Show(s.Players.Count < 2 && s.Pad is { IsBluetooth: true });
+        players.Show(s);
         if (button is { } b) (action.Content, onAction) = b;
 
         var notices = new List<string>();

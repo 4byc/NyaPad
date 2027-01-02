@@ -21,6 +21,8 @@ public sealed class AppFilesTests : IDisposable
         new AppSettings(IdleMinutes: -3).Save(Settings);
         Assert.Equal(0, AppSettings.Load(Settings).IdleMinutes);
         Assert.True(AppSettings.Load(Settings).BatteryNotice); // also for files from before it existed
+        new AppSettings { PlayerColors = { [2] = new(1, 2, 3) } }.Save(Settings);
+        Assert.Equal(new Rgb(1, 2, 3), AppSettings.Load(Settings).PlayerColors![2]);
     }
 
     [Fact]

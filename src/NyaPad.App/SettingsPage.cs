@@ -16,7 +16,7 @@ sealed class SettingsPage : IPage
     public ResetCard Reset { get; }
 
     /// <param name="restore">Stops the engine, shows every controller again, and returns what to tell the user.</param>
-    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version, int idleMinutes, Action<int> setIdle, bool batteryNotice, Action<bool> setBatteryNotice)
+    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version, int idleMinutes, Action<int> setIdle, bool batteryNotice, Action<bool> setBatteryNotice, bool otherPads, Action<bool> setOtherPads)
     {
         this.autostart = autostart;
         autostartBox = new CheckBox { Content = L.T("Start with Windows", "Jalan bersama Windows"), Style = (Style)Application.Current.FindResource("Check") };
@@ -55,6 +55,9 @@ sealed class SettingsPage : IPage
         var themes = new WrapPanel { Margin = new Thickness(0, 10, 0, -8) };
         foreach (var name in Theme.Names) themes.Children.Add(ThemeButton(name, () => setTheme(name)));
 
+        var others = Ui.Check(L.T("Use gamepads of other brands too (beta)", "Pakai juga gamepad merek lain (beta)"), setOtherPads);
+        others.IsChecked = otherPads;
+
         Reset = new ResetCard(profile);
         View = Ui.Stack(
             Ui.Title(L.T("Settings", "Pengaturan")),
@@ -62,7 +65,7 @@ sealed class SettingsPage : IPage
             Ui.Card(Ui.Stack(Ui.T(L.T("Theme", "Tema"), 15, bold: true), themes)),
             Ui.Card(Ui.Stack(Ui.T("Language / Bahasa", 15, bold: true), languageRow)),
             Ui.Card(Ui.Stack(Ui.T(L.T("Battery: turn off an unused controller", "Baterai: matikan controller yang tidak dipakai"), 15, bold: true), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle, lowBattery))), Ui.Stack(
-            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4))),
+            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4), Spaced(others), Ui.T(L.T("Xbox controllers stay as they are; games use them directly.", "Controller Xbox tetap seperti biasa, langsung dipakai game."), fg: Theme.Muted, top: 4))),
             Ui.Card(Ui.Stack(
                 Ui.T(L.T("Controller not showing up?", "Controller tidak terlihat?"), 15, bold: true),
                 Ui.T(L.T("This stops NyaPad and shows the controllers it was hiding.", "Ini menghentikan NyaPad dan memunculkan lagi controller yang disembunyikannya."), fg: Theme.Muted, top: 2),
@@ -74,6 +77,12 @@ sealed class SettingsPage : IPage
                 Ui.T(L.T("A record of events and errors, useful when something goes wrong.", "Catatan kejadian dan error, berguna kalau ada masalah."), fg: Theme.Muted, top: 2),
                 Ui.Buttons(Ui.Button(L.T("Open log folder", "Buka folder log"), () => Shell.Open(logFolder))))))),
             Ui.T($"NyaPad {version}", 12.5, Theme.Muted));
+    }
+
+    static CheckBox Spaced(CheckBox box)
+    {
+        box.Margin = new Thickness(0, 12, 0, 0);
+        return box;
     }
 
     // A small window in the colors of the theme

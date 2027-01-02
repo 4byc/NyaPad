@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace NyaPad.Core;
 
-public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0, bool BatteryNotice = true)
+public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0, bool BatteryNotice = true, bool OtherPads = false)
 {
+    /// <summary>Light colors by player number, used while several play.</summary>
+    public Dictionary<int, Rgb>? PlayerColors { get; init; }
+
     /// <summary>After how many unused minutes a Bluetooth controller may be switched off; 0 is never.</summary>
     public static readonly IReadOnlyList<int> IdleChoices = [0, 5, 10, 15, 30];
 
@@ -18,7 +21,7 @@ public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = fa
             try
             {
                 if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) is { } settings)
-                    return IdleChoices.Contains(settings.IdleMinutes) ? settings : settings with { IdleMinutes = 0 };
+                    return settings with { IdleMinutes = IdleChoices.Contains(settings.IdleMinutes) ? settings.IdleMinutes : 0 };
             }
             catch (JsonException) { }
             File.Move(file, file + ".bad", overwrite: true);

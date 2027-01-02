@@ -77,6 +77,7 @@ public sealed record Profile
     public int Rumble { get; init; } = 100; // 0 to 100
     public TouchpadSettings Touchpad { get; init; } = new();
     public GyroSettings Gyro { get; init; } = new();
+    public TriggerSettings Triggers { get; init; } = new();
 
     /// <summary>The same profile with every value in its allowed range; files can be edited by hand.</summary>
     public Profile Checked()
@@ -91,6 +92,7 @@ public sealed record Profile
             Rumble = Math.Clamp(Rumble, 0, 100),
             Touchpad = (Touchpad ?? new()) with { Speed = Math.Clamp(Touchpad?.Speed ?? 50, 1, 100) },
             Gyro = (Gyro ?? new()) with { Speed = Math.Clamp(Gyro?.Speed ?? 50, 1, 100) },
+            Triggers = (Triggers ?? new()) with { Strength = Math.Clamp(Triggers?.Strength ?? 60, 1, 100) },
         };
     }
 

@@ -9,8 +9,8 @@ public class PadSessionTests
     readonly FakeHider hider;
     readonly PadSession session;
 
-    static readonly PadInfo A = new(1, "DS4", "A", IsBluetooth: true);
-    static readonly PadInfo B = new(2, "DS4", "B", IsBluetooth: false);
+    static readonly PadInfo A = new(1, "DS4", "A", IsBluetooth: true) { Serial = "same" };
+    static readonly PadInfo B = new(2, "DS4", "B", IsBluetooth: false) { Serial = "same" };
     static readonly PadState CrossDown = new() { Buttons = PadButtons.Cross };
 
     public PadSessionTests()
@@ -294,6 +294,126 @@ public class PadSessionTests
         Assert.Throws<HideFailedException>(() => session.SetMode(OutputMode.Native));
         Assert.Equal(["remove", "unhide:A", "hide:A", "create"], log);
         Assert.Equal(OutputMode.Xbox, session.Mode);
+    }
+
+    static PadInfo P(uint id) => new(id, "DS4", "D" + id, IsBluetooth: true) { Serial = "serial" + id };
+
+    string Numbers => string.Join(" ", session.Players.Select(p => $"{p.Number}:{p.Active?.ToString() ?? "-"}{(p.Plays ? "" : "x")}"));
+
+    [Fact]
+    public void Every_controller_is_its_own_player()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.OnState(2, CrossDown);
+        Assert.Equal("1:1 2:2", Numbers);
+        Assert.DoesNotContain(pads[0].Sent, s => s.Buttons != 0);
+        Assert.Equal(0x1000, pads[1].Sent[^1].Buttons);
+        Assert.Equal(["hide:D1", "create", "hide:D2", "create"], log);
+    }
+
+    [Fact]
+    public void Rumble_reaches_the_player_it_was_meant_for()
+    {
+        var got = new List<(uint, byte, byte)>();
+        session.RumbleRequested += (id, large, small) => got.Add((id, large, small));
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        pads[1].RaiseRumble(9, 8);
+        session.Tick(TimeSpan.Zero);
+        Assert.Equal([(2u, (byte)9, (byte)8)], got);
+    }
+
+    [Fact]
+    public void A_lost_player_gets_the_same_number_back()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.OnDisconnected(2, TimeSpan.Zero);
+        session.OnConnected(P(2) with { Id = 12 });
+        session.OnConnected(P(1) with { Id = 11 });
+        Assert.Equal("1:11 2:12", Numbers);
+        Assert.Equal(2, pads.Count);
+    }
+
+    [Fact]
+    public void A_new_controller_does_not_take_a_number_while_others_play()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.OnConnected(P(3));
+        Assert.Equal("1:- 2:2 3:3", Numbers);
+        session.Tick(TimeSpan.FromSeconds(60));
+        Assert.Equal("2:2 3:3", Numbers);
+        session.OnConnected(P(4));
+        Assert.Equal("1:4 2:2 3:3", Numbers);
+    }
+
+    [Fact]
+    public void Another_controller_continues_the_game_when_nobody_is_left()
+    {
+        session.OnConnected(P(1));
+        session.OnDisconnected(1, TimeSpan.Zero);
+        session.OnConnected(P(2));
+        Assert.Equal("1:2", Numbers);
+        Assert.Single(pads);
+    }
+
+    [Fact]
+    public void Players_swap_numbers_without_a_new_virtual_pad()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.OnState(1, CrossDown);
+        Assert.True(session.Swap(2, 1));
+        Assert.Equal("1:2 2:1", Numbers);
+        Assert.Equal(2, pads.Count);
+        Assert.Equal(default, pads[0].Sent[^1]);
+        session.OnState(2, CrossDown);
+        Assert.Equal(0x1000, pads[0].Sent[^1].Buttons);
+        Assert.False(session.Swap(1, 3));
+        Assert.False(session.Swap(1, 1));
+    }
+
+    [Fact]
+    public void Xbox_mode_has_four_players_and_the_next_one_moves_up()
+    {
+        for (uint i = 1; i <= 5; i++) session.OnConnected(P(i));
+        Assert.Equal("1:1 2:2 3:3 4:4 5:5x", Numbers);
+        Assert.Equal(4, pads.Count);
+        Assert.Contains("hide:D5", log);
+        session.OnState(5, CrossDown);
+        session.OnDisconnected(2, TimeSpan.Zero);
+        session.Tick(TimeSpan.FromSeconds(60));
+        Assert.Equal("1:1 2:5 3:3 4:4", Numbers);
+        session.OnState(5, CrossDown);
+        Assert.Equal(0x1000, pads[4].Sent[^1].Buttons);
+    }
+
+    [Fact]
+    public void PlayStation_mode_has_eight_players()
+    {
+        for (uint i = 1; i <= 9; i++) session.OnConnected(P(i));
+        session.SetMode(OutputMode.PlayStation);
+        Assert.Equal("1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9x", Numbers);
+        session.SetMode(OutputMode.Xbox);
+        Assert.Equal(4, pads.Count(p => !p.Disposed));
+        session.SetMode(OutputMode.Native);
+        Assert.Equal(0, pads.Count(p => !p.Disposed));
+        Assert.DoesNotContain("x", Numbers);
+    }
+
+    [Fact]
+    public void All_virtual_pads_go_before_any_real_one_shows()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        pads[0].FailDispose = true;
+        log.Clear();
+        Assert.ThrowsAny<AggregateException>(session.Dispose);
+        Assert.Equal(["remove", "unhide:D1", "unhide:D2"], log);
     }
 
     sealed class FakePad(List<string> log) : IVirtualPad

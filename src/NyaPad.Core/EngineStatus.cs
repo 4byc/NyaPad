@@ -34,6 +34,7 @@ public sealed record EngineStatus(
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
     public bool Charging { get; init; }
+    public IReadOnlyList<PlayerStatus> Players { get; init; } = [];
 
     /// <summary>The conflicts worth a warning all the time.</summary>
     public IEnumerable<string> Rivals => Conflicts.Where(c => c != ConflictCheck.Steam);
@@ -48,3 +49,8 @@ public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan
 {
     public static readonly EngineTiming Default = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
 }
+
+/// <summary>One line in the list of controllers. Pad is the last one seen while Connected is false.</summary>
+/// <param name="Plays">False when the mode has no place left for this controller.</param>
+/// <param name="Pressed">A button is down right now.</param>
+public sealed record PlayerStatus(int Number, PadInfo Pad, bool Connected, bool Plays, int? Battery = null, bool Charging = false, bool Pressed = false);

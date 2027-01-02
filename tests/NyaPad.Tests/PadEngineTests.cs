@@ -532,6 +532,101 @@ public sealed class PadEngineTests : IDisposable
         Assert.Null(engine.Status.Problem);
     }
 
+    static readonly PadInfo Pad2 = new(2, "DualSense", "B", IsBluetooth: true) { Serial = "two" };
+
+    void StartWithTwo()
+    {
+        StartWithPad();
+        source.Do(s => s.Connect(Pad2));
+        Wait(s => s.Players.Count == 2);
+    }
+
+    [Fact]
+    public void Two_controllers_are_listed_with_what_they_press()
+    {
+        source.Battery = 40;
+        StartWithTwo();
+        Assert.Equal(Pad, engine.Status.Pad);
+        source.Do(s => s.Send(2, new PadState { Buttons = PadButtons.Cross }));
+        Wait(s => s.Players is [{ Number: 1, Pressed: false }, { Number: 2, Pressed: true, Battery: 40 }]);
+        Assert.Equal(default, engine.Status.Input); // the first player's
+        Assert.True(SpinWait.SpinUntil(() => submitted.Any(x => x.Buttons != 0), 2000));
+    }
+
+    [Fact]
+    public void Only_the_first_player_moves_the_mouse()
+    {
+        engine.Profile = new Profile { Gyro = new() { Mode = GyroMode.Always } };
+        StartWithTwo();
+        Assert.DoesNotContain(source.Motion, m => m.Id == 2 && m.On);
+        engine.SetNumber(2, 1);
+        Wait(s => s.Pad == Pad2);
+        Assert.Equal([(1u, true), (1u, false), (2u, true)], source.Motion);
+    }
+
+    [Fact]
+    public void Players_can_have_their_own_light()
+    {
+        engine.PlayerColors = new Dictionary<int, Rgb> { [2] = new(200, 0, 0) };
+        engine.Profile = new Profile { Light = new() { Color = new(0, 0, 200), Brightness = 100 } };
+        StartWithTwo();
+        Assert.True(SpinWait.SpinUntil(() => source.Lights.Contains((1u, new Rgb(0, 0, 200))) && source.Lights.Contains((2u, new Rgb(200, 0, 0))), 2000));
+        engine.SetNumber(2, 1);
+        Assert.True(SpinWait.SpinUntil(() => source.Lights.Contains((1u, new Rgb(200, 0, 0))) && source.Lights.Contains((2u, new Rgb(0, 0, 200))), 2000));
+    }
+
+    [Fact]
+    public void Disconnect_without_a_name_turns_all_off_and_with_one_only_that()
+    {
+        StartWithTwo();
+        engine.Disconnect(2);
+        Wait(s => s.Players is [{ Connected: true }, { Connected: false }]);
+        source.Do(s => s.Connect(Pad2));
+        Wait(s => s.Players is [_, { Connected: true }]);
+        engine.Disconnect();
+        Wait(s => s.Pad == null);
+        Assert.Equal([2u, 1u, 2u], source.TurnedOff);
+    }
+
+    [Fact]
+    public void Triggers_are_set_on_a_DualSense_and_loose_again_afterwards()
+    {
+        var gun = new TriggerSettings { Right = TriggerMode.Gun };
+        StartWithPad();
+        source.Do(s => s.Connect(Pad2 with { HasTriggers = true }));
+        Wait(s => s.Players.Count == 2);
+        engine.Profile = new Profile { Triggers = gun };
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Count == 1, 2000));
+        source.Do(s => s.BecomeReady(2));
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Count == 2, 2000));
+        engine.Profile = engine.Profile with { Output = OutputMode.Native };
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Count == 3, 2000));
+        engine.Profile = engine.Profile with { Output = OutputMode.Xbox };
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Count == 4, 2000));
+        engine.Stop();
+        Assert.Equal([(2u, gun), (2u, gun), (2u, TriggerSettings.Off), (2u, gun), (2u, TriggerSettings.Off)], source.Triggers);
+    }
+
+    [Fact]
+    public void A_color_for_a_player_waits_until_several_play()
+    {
+        engine.PlayerColors = new Dictionary<int, Rgb> { [1] = new(200, 0, 0) };
+        StartWithPad();
+        Thread.Sleep(150);
+        Assert.DoesNotContain((1u, new Rgb(200, 0, 0)), source.Lights);
+        source.Do(s => s.Connect(Pad2));
+        Assert.True(SpinWait.SpinUntil(() => source.Lights.Contains((1u, new Rgb(200, 0, 0))), 2000));
+    }
+
+    [Fact]
+    public void A_player_who_does_not_return_leaves_the_list()
+    {
+        StartWithTwo();
+        source.Do(s => s.Lose(1));
+        Wait(s => s.Pad == Pad2 && s.Players is [{ Number: 1, Connected: false }, { Number: 2 }]);
+        Wait(s => s.Players is [{ Number: 2 }]);
+    }
+
     sealed class FakeSource(ConcurrentQueue<string> log) : IPadSource
     {
         readonly ConcurrentQueue<Action<FakeSource>> todo = new();
@@ -558,6 +653,8 @@ public sealed class PadEngineTests : IDisposable
         public readonly ConcurrentQueue<(uint Id, Rgb Color)> Lights = new();
         public volatile bool Charging, OffWorks = true;
         public bool IsCharging(uint id) => Charging;
+        public readonly ConcurrentQueue<(uint Id, TriggerSettings What)> Triggers = new();
+        public void SetTriggers(uint id, TriggerSettings triggers) => Triggers.Enqueue((id, triggers));
         public readonly ConcurrentQueue<uint> TurnedOff = new();
         public bool TurnOff(uint id)
         {

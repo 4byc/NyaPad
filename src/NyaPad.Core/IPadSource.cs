@@ -27,4 +27,5 @@ public interface IPadSource : IDisposable
     /// <summary>Switches a Bluetooth controller off. False when that didn't work.</summary>
     bool TurnOff(uint id);
     void SetMotion(uint id, bool on);
+    void SetTriggers(uint id, TriggerSettings triggers);
 }
