@@ -20,6 +20,8 @@ public sealed class PadEngine(
     volatile Profile profile = Profile.Default;
     readonly ConcurrentQueue<(Order What, uint? Pad, int Number)> orders = new();
     volatile IReadOnlyDictionary<int, Rgb> playerColors = new Dictionary<int, Rgb>();
+    volatile IReadOnlyDictionary<int, Profile> playerProfiles = new Dictionary<int, Profile>();
+    volatile int watch = 1;
     long idleTicks; // 0 = never
     volatile EngineStatus status = new(EngineState.Stopped);
     Thread? thread;
@@ -56,6 +58,12 @@ public sealed class PadEngine(
     /// <summary>The light color of a player, by number. The others have the color of the profile.</summary>
     public IReadOnlyDictionary<int, Rgb> PlayerColors { get => playerColors; set => playerColors = value; }
 
+    /// <summary>Profiles of players that have their own one, by number. The others use <see cref="Profile"/>. The mode is always that of <see cref="Profile"/>. Replace it as a whole.</summary>
+    public IReadOnlyDictionary<int, Profile> PlayerProfiles { get => playerProfiles; set => playerProfiles = value; }
+
+    /// <summary>The player whose input, light and delay are in <see cref="Status"/>. 1 is the first connected one.</summary>
+    public int Watch { get => watch; set => watch = value; }
+
     /// <summary>Shakes a controller for a moment at the strength the profile allows. Without an id the first player's.</summary>
     public void TestRumble(uint? pad = null) => orders.Enqueue((Order.Rumble, pad, 0));
 
@@ -66,9 +74,10 @@ public sealed class PadEngine(
     public void SetNumber(uint pad, int number) => orders.Enqueue((Order.Number, pad, number));
 
     /// <summary>A connected controller. Only used by the engine's thread.</summary>
-    sealed class Live(PadInfo pad, TimeSpan now)
+    sealed class Live(PadInfo pad, Profile profile, TimeSpan now)
     {
         public readonly PadInfo Pad = pad;
+        public Profile Profile = profile; // of the player it is
         public readonly IdleWatch Watch = new(now);
         public TouchClick Click = new();
         public PadState Input;
@@ -120,7 +129,8 @@ public sealed class PadEngine(
         var total = new LatencyMeter(); // for the log
         var (rounds, polls, lights) = (new LatencyMeter(), new LatencyMeter(), new LatencyMeter()); // for the log
         var roundStart = TimeSpan.Zero;
-        uint? first = null; // the first player's controller, as last shown
+        uint? first = null; // the first player's controller, as last seen
+        uint? shown = null; // the controller in the status
         var nextDelay = TimeSpan.Zero;
         var pads = new Dictionary<uint, Live>();
         var idleOff = IdleOff;
@@ -137,7 +147,7 @@ public sealed class PadEngine(
 
         void Rumble(Live l, byte large, byte small)
         {
-            var p = profile;
+            var p = l.Profile;
             source.Rumble(l.Pad.Id, ProfileMapper.Rumble(large, p), ProfileMapper.Rumble(small, p));
         }
 
@@ -154,10 +164,11 @@ public sealed class PadEngine(
             foreach (var player in session.Players)
             {
                 if (player.Active is not { } id) continue;
-                var (l, light) = (pads[id], profile.Light);
+                var l = pads[id];
+                var light = l.Profile.Light;
                 if (several && playerColors.TryGetValue(player.Number, out var own)) light = light with { Color = own, Mode = light.Mode == LightMode.Rainbow ? LightMode.Solid : light.Mode };
                 var color = LightEffect.At(light, clock.Elapsed, l.Battery, l.Charging);
-                if (id == session.ActiveId && status.Light != color) status = status with { Light = color };
+                if (id == shown && status.Light != color) status = status with { Light = color };
                 if (!l.Pad.HasLight || l.SentLight == color && clock.Elapsed < l.RepeatLight) continue;
                 (l.SentLight, l.RepeatLight) = (color, clock.Elapsed + timing.LightRepeat);
                 source.SetLight(id, color);
@@ -168,7 +179,7 @@ public sealed class PadEngine(
         void Send(Live l)
         {
             if (session.Mode == OutputMode.Native) return; // games read the controller themselves
-            var (p, state) = (profile, l.Input);
+            var (p, state) = (l.Profile, l.Input);
             var touch = l.Click.Update(state, p.Touchpad, clock.Elapsed);
             session.OnState(l.Pad.Id, ProfileMapper.Map(state, p, touch));
             if (l.Pad.Id != session.ActiveId) return;
@@ -184,9 +195,9 @@ public sealed class PadEngine(
 
         void ShowTriggers()
         {
-            var wanted = session.Mode == OutputMode.Native ? TriggerSettings.Off : profile.Triggers;
             foreach (var l in pads.Values)
             {
+                var wanted = session.Mode == OutputMode.Native ? TriggerSettings.Off : l.Profile.Triggers;
                 if (!l.Pad.HasTriggers || l.SentTriggers == wanted) continue;
                 l.SentTriggers = wanted;
                 source.SetTriggers(l.Pad.Id, wanted);
@@ -197,7 +208,7 @@ public sealed class PadEngine(
         void ShowMotion()
         {
             if (session.ActiveId is not { } id) return;
-            var on = profile.Gyro.Mode != GyroMode.Off && session.Mode != OutputMode.Native;
+            var on = pads[id].Profile.Gyro.Mode != GyroMode.Off && session.Mode != OutputMode.Native;
             if (sentMotion == (id, on) || (sentMotion?.Pad != id && !on)) return;
             if (sentMotion is { On: true } old && old.Pad != id && pads.ContainsKey(old.Pad)) source.SetMotion(old.Pad, false); // another player is the first one now
             sentMotion = (id, on);
@@ -268,8 +279,34 @@ public sealed class PadEngine(
 
         void ReadBattery(Live l) => (l.Battery, l.Charging) = (source.BatteryPercent(l.Pad.Id), source.IsCharging(l.Pad.Id));
 
+        // Gives every controller the profile of the player it is
+        void GiveProfiles()
+        {
+            var own = playerProfiles;
+            foreach (var l in pads.Values)
+            {
+                var next = own.GetValueOrDefault(session.Players.FirstOrDefault(p => p.Active == l.Pad.Id).Number) ?? profile;
+                if (ReferenceEquals(next, l.Profile)) continue;
+                var strength = l.Profile.Rumble;
+                l.Profile = next;
+                if (next.Rumble != strength && l.Asked != null) RumbleAsAsked(l);
+            }
+        }
+
+        void FindShown()
+        {
+            var number = watch;
+            var next = number > 1 ? session.Players.FirstOrDefault(p => p.Number == number).Active : session.ActiveId;
+            if (next == shown) return;
+            shown = next;
+            if (next != null) delay.Reset();
+            status = status with { Input = next is { } id && pads.TryGetValue(id, out var l) ? l.Input : default };
+        }
+
         void ShowPlayers()
         {
+            GiveProfiles();
+            FindShown();
             List<PlayerStatus> players = [.. session.Players.Select(p => p.Active is { } id && pads[id] is var l
                 ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed)
                 : new PlayerStatus(p.Number, p.Pad, false, p.Plays))];
@@ -284,12 +321,11 @@ public sealed class PadEngine(
             if (active?.Pad.Id != first)
             {
                 first = active?.Pad.Id;
-                if (active != null) delay.Reset();
                 foreach (var l in pads.Values) l.Click = new TouchClick();
                 mouse.Reset();
                 mouse.Hold(MouseButtons.None);
-                status = status with { Input = active?.Input ?? default };
             }
+            FindShown();
             status = status with
             {
                 Pad = active?.Pad,
@@ -334,7 +370,7 @@ public sealed class PadEngine(
                 status = status with { Problem = L.T($"{pad.Name} couldn't be hidden, so it isn't used yet. Close HidHide Configuration Client if it's open, then reconnect the controller.", $"{pad.Name} tidak bisa disembunyikan, jadi belum dipakai. Tutup HidHide Configuration Client kalau sedang terbuka, lalu sambungkan ulang controllernya.") };
                 return;
             }
-            pads[pad.Id] = new Live(pad, clock.Elapsed);
+            pads[pad.Id] = new Live(pad, profile, clock.Elapsed);
             status = status with { Problem = lasting };
             ShowActive();
             log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, player {session.Players.FirstOrDefault(p => p.Active == pad.Id).Number}, {pad.InstanceId}");
@@ -362,7 +398,7 @@ public sealed class PadEngine(
             if (!session.IsActive(id)) return;
             Send(l);
             var ms = (source.NowNs - at) / 1e6;
-            var main = id == session.ActiveId;
+            var main = id == shown;
             if (l.FirstState) l.FirstState = false; // includes hiding the controller
             else
             {
@@ -380,7 +416,7 @@ public sealed class PadEngine(
         source.Moved += (id, motion) =>
         {
             if (Math.Max(Math.Abs(motion.Yaw), Math.Abs(motion.Pitch)) > HandMotion && pads.TryGetValue(id, out var l)) l.Watch.Use(clock.Elapsed);
-            if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, profile.Gyro, status.Input.LeftTrigger);
+            if (id == session.ActiveId && session.Mode != OutputMode.Native) mouse.Gyro(motion, pads[id].Profile.Gyro, pads[id].Input.LeftTrigger);
         };
         session.RumbleRequested += (id, large, small) =>
         {
@@ -395,7 +431,7 @@ public sealed class PadEngine(
         var nextBattery = timing.Battery;
         var nextConflicts = TimeSpan.Zero;
         Task<IReadOnlyList<string>>? conflicts = null;
-        var applied = profile;
+        var (applied, appliedOwn) = (profile, playerProfiles);
         void Step()
         {
             var now = clock.Elapsed;
@@ -403,20 +439,17 @@ public sealed class PadEngine(
             roundStart = now;
             source.Poll();
             polls.Add((clock.Elapsed - now).TotalMilliseconds);
-            if (!ReferenceEquals(applied, profile))
+            if (!ReferenceEquals(applied, profile) || !ReferenceEquals(appliedOwn, playerProfiles))
             {
                 // A button held during the change must not stay pressed in the game
-                var strength = applied.Rumble;
-                applied = profile;
+                (applied, appliedOwn) = (profile, playerProfiles);
+                GiveProfiles();
                 if (applied.Output != session.Mode) ChangeMode(applied.Output);
-                foreach (var l in Active())
-                {
-                    if (applied.Rumble != strength && l.Asked != null) RumbleAsAsked(l);
-                    Send(l);
-                }
+                foreach (var l in Active()) Send(l);
                 ShowMotion();
                 ShowTriggers();
             }
+            FindShown();
             while (orders.TryDequeue(out var order))
             {
                 if (order.What == Order.Number) SwapNumbers(order.Pad!.Value, order.Number);

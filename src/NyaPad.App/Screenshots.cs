@@ -79,7 +79,7 @@ static class Screenshots
             .Select(a => new RunningProgram(a.Item1, a.Item2, Path.Combine(Environment.SystemDirectory, a.Item3), default) { Icon = Programs.Icon(Path.Combine(Environment.SystemDirectory, a.Item3)) }),
     ];
 
-    static readonly PlayerLinks Links = new((_, _) => { }, _ => { }, _ => { }, n => n == 2 ? new Rgb(255, 0, 0) : null, (_, _) => { });
+    static readonly PlayerLinks Links = new((_, _) => { }, _ => { }, _ => { }, n => n == 2 ? new Rgb(255, 0, 0) : null, (_, _) => { }, Sample, _ => { });
 
     static PlayerStatus Player(int n, string name, bool bluetooth, int? battery, bool connected = true, bool plays = true, bool pressed = false, bool charging = false) =>
         new(n, new PadInfo((uint)n, name, "A" + n, bluetooth), connected, plays, battery, charging, pressed);
@@ -88,7 +88,7 @@ static class Screenshots
     {
         [Page.Home] = new HomePage(Sample, new HomeLinks(() => { }, () => { }, () => { }, _ => { }, Links), () => null),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
-        [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
+        [Page.Control] = new ControlPage(Sample, () => { }, () => { }, _ => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
         [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }, false, _ => { }),
     }, Sample, () => { }, () => { });
@@ -159,6 +159,14 @@ static class Screenshots
         Sample.Change(p => p with { Output = OutputMode.PlayStation });
         Picture(window, Path.Combine(folder, "profil.png"), 1124, 731);
         Picture(window, Path.Combine(folder, "profil-kecil.png"), 704, 661);
+        window.Open(Page.Control);
+        Sample.Editing = 2;
+        control.Open(ControlSection.Sticks);
+        Picture(window, Path.Combine(folder, "p2-sama.png"), 1124, 731);
+        Sample.MakeOwn(2);
+        Picture(window, Path.Combine(folder, "p2-sendiri.png"), 1124, 731);
+        control.Open(ControlSection.General);
+        Picture(window, Path.Combine(folder, "p2-mode.png"), 704, 661);
         window.Open(Page.Settings);
         Picture(window, Path.Combine(folder, "pengaturan.png"), 1124, 731);
         Picture(window, Path.Combine(folder, "pengaturan-kecil.png"), 704, 511);

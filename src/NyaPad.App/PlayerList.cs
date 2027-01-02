@@ -7,7 +7,7 @@ using NyaPad.Core;
 namespace NyaPad.App;
 
 /// <summary>What the list of players can do. Color is null for the color of the profile.</summary>
-sealed record PlayerLinks(Action<uint, int> Number, Action<uint> Shake, Action<uint> Disconnect, Func<int, Rgb?> Color, Action<int, Rgb?> SetColor);
+sealed record PlayerLinks(Action<uint, int> Number, Action<uint> Shake, Action<uint> Disconnect, Func<int, Rgb?> Color, Action<int, Rgb?> SetColor, ProfileKeeper Profiles, Action<int> Configure);
 
 /// <summary>The connected controllers as a tree: which player each one is, and what belongs to it.</summary>
 sealed class PlayerList
@@ -22,6 +22,7 @@ sealed class PlayerList
     readonly TextBlock title = Ui.T("", 15, bold: true);
     readonly StackPanel tree = new() { Margin = new Thickness(0, 6, 0, 0) };
     readonly List<Row> rows = [];
+    string names = ""; // of the profiles, as in the lists
 
     public FrameworkElement View { get; }
 
@@ -38,8 +39,10 @@ sealed class PlayerList
         if (s.Players.Count < 2) return;
         title.Text = L.T($"{s.Players.Count} controllers", $"{s.Players.Count} controller");
         // Existing rows stay, so that a click or an open list is not lost
-        if (!rows.Select(r => (r.Number, r.Pad)).SequenceEqual(s.Players.Select(p => (p.Number, p.Pad.Id))))
+        var now = string.Join("\n", links.Profiles.Set.Items.Select(i => $"{i.Id} {i.Title}"));
+        if (!rows.Select(r => (r.Number, r.Pad)).SequenceEqual(s.Players.Select(p => (p.Number, p.Pad.Id))) || now != names)
         {
+            names = now;
             rows.Clear();
             tree.Children.Clear();
             foreach (var p in s.Players)
@@ -49,14 +52,17 @@ sealed class PlayerList
                 tree.Children.Add(row.View);
             }
         }
-        foreach (var (row, p) in rows.Zip(s.Players)) row.Show(p, s.Output, links.Color(p.Number));
+        foreach (var (row, p) in rows.Zip(s.Players)) row.Show(p, s.Output, links.Color(p.Number), links.Profiles);
     }
 
     sealed class Row
     {
         readonly TextBlock name = Ui.T("", 14, bold: true), about = Ui.T("", 12.5, Theme.Muted, top: 1);
         readonly Border body;
-        readonly Button color, shake, off;
+        readonly Button color, shake, off, settings;
+        readonly ComboBox profile;
+        readonly int?[] choices; // null is the same profile as player 1
+        bool filling;
         readonly Ellipse dot = new() { Width = 16, Height = 16, StrokeThickness = 1.5, Stroke = Theme.Muted };
 
         public int Number { get; }
@@ -79,18 +85,29 @@ sealed class PlayerList
             shake = Ui.Icon("\uE877", L.T("Shake it to find it", "Getarkan untuk mencarinya"), () => links.Shake(Pad));
             off = Ui.Icon("\uE7E8", L.T("Disconnect", "Putuskan"), () => links.Disconnect(Pad));
 
-            var line = new DockPanel();
-            foreach (var b in (Button[])[off, shake, color])
+            settings = Ui.Icon("\uE713", L.T($"Settings for P{Number}", $"Pengaturan P{Number}"), () => links.Configure(Number));
+            choices = [.. Number == 1 ? (int?[])[] : [null], .. links.Profiles.Set.Items.Select(i => (int?)i.Id)];
+            profile = Ui.Pick(L.T($"Profile of P{Number}", $"Profil P{Number}"), choices.Select(c => c is { } id ? links.Profiles.Set.Find(id)!.Title : L.T("Same as P1", "Sama dengan P1")), i =>
             {
-                DockPanel.SetDock(b, Dock.Right);
-                line.Children.Add(b);
-            }
+                if (!filling) links.Profiles.Assign(Number, choices[i]);
+            });
+            (profile.Width, profile.VerticalAlignment, profile.Margin) = (138, VerticalAlignment.Center, new Thickness(0, 0, 6, 0));
+            profile.ToolTip = L.T("Profile", "Profil");
+
+            var line = new DockPanel();
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var b in (Control[])[profile, color, shake, settings, off]) actions.Children.Add(b);
             DockPanel.SetDock(number, Dock.Left);
             line.Children.Add(number);
+            line.Children.Add(actions);
             foreach (var t in (TextBlock[])[name, about]) (t.TextWrapping, t.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
             var text = Ui.Stack(name, about);
             text.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(text);
+            // In a narrow window the name would have no room next to them
+            void Place(double width) => DockPanel.SetDock(actions, width < 560 ? Dock.Bottom : Dock.Right);
+            Place(0);
+            line.SizeChanged += (_, e) => Place(e.NewSize.Width);
             body = new Border { Child = line, Padding = new Thickness(8, 5, 4, 5), CornerRadius = new CornerRadius(12) };
 
             // The branch: down from the title, and across to this controller
@@ -116,8 +133,13 @@ sealed class PlayerList
             return i < Colors.Length ? Colors[i].Color : null;
         }
 
-        public void Show(PlayerStatus p, OutputMode mode, Rgb? own)
+        public void Show(PlayerStatus p, OutputMode mode, Rgb? own, ProfileKeeper profiles)
         {
+            filling = true;
+            profile.SelectedIndex = Array.IndexOf(choices, Number == 1 ? profiles.Active.Id : profiles.HasOwn(Number) ? profiles.Of(Number).Id : null);
+            filling = false;
+            profile.Show(Number == 1 || mode != OutputMode.Native);
+            settings.Show(Number == 1 || mode != OutputMode.Native);
             name.Text = p.Pad.Name;
             about.Text = !p.Connected ? L.T("Disconnected, the number is kept for a minute", "Terputus, nomornya disimpan semenit") : string.Join(" · ", new[]
             {

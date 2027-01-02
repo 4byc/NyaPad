@@ -29,6 +29,9 @@ public sealed record ProfileEntry(int Id, string Name, string? Game, Profile Pro
 /// <summary>All profiles and the one chosen by hand. The first is always the default one, which has no game.</summary>
 public sealed record ProfileSet(int Selected, IReadOnlyList<ProfileEntry> Items)
 {
+    /// <summary>Profile ids by player number, for players that don't use the active profile. Player 1 always does.</summary>
+    public IReadOnlyDictionary<int, int>? Players { get; init; }
+
     public static ProfileSet From(Profile profile) => new(ProfileEntry.DefaultId, [new ProfileEntry(ProfileEntry.DefaultId, "", null, profile)]);
 
     public ProfileEntry? Find(int id) => Items.FirstOrDefault(i => i.Id == id);
@@ -50,6 +53,7 @@ public sealed record ProfileSet(int Selected, IReadOnlyList<ProfileEntry> Items)
                 Profile = (i.Profile ?? Profile.Default).Checked(),
             })],
         };
+        set = set with { Players = (Players ?? new Dictionary<int, int>()).Where(p => p.Key > 1 && set.Find(p.Value) != null).ToDictionary() };
         return set.Find(Selected) == null ? set : set with { Selected = Selected };
     }
 }

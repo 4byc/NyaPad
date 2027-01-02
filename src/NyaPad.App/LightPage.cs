@@ -19,6 +19,7 @@ sealed class LightPage
         [(L.T("Solid", "Tetap"), LightMode.Solid), (L.T("Breathing", "Berdenyut"), LightMode.Breathing), (L.T("Rainbow", "Pelangi"), LightMode.Rainbow)];
 
     readonly ProfileKeeper profile;
+    readonly Action<int> colorChosen; // the color from the list of players would hide this one
     readonly PadView pad = new() { MaxHeight = 260, HorizontalAlignment = HorizontalAlignment.Center };
     readonly Slider hue = Ui.Bar(L.T("Color", "Warna"), 360, 5), saturation = Ui.Bar(L.T("Saturation", "Kepekatan"), 100, 5), brightness = Ui.Bar(L.T("Brightness", "Kecerahan"), 100, 5);
     readonly TextBlock brightnessText = Ui.T("", fg: Theme.Muted);
@@ -32,10 +33,11 @@ sealed class LightPage
 
     public FrameworkElement View { get; }
 
-    public LightPage(ProfileKeeper profile)
+    public LightPage(ProfileKeeper profile, Action<int> colorChosen)
     {
+        this.colorChosen = colorChosen;
         this.profile = profile;
-        presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => Set(s => s with { Color = p.Color })))];
+        presets = [.. Presets.Select(p => Ui.Radio("Swatch", "preset", p.Name, () => SetColor(p.Color)))];
         foreach (var (button, p) in presets.Zip(Presets))
         {
             button.Background = Ui.Brush(p.Color);
@@ -68,7 +70,7 @@ sealed class LightPage
         var native = profile.Current.Output == OutputMode.Native;
         settings.Enable(!native);
         notUsed.Show(native);
-        var light = profile.Current.Light;
+        var light = profile.Edited.Profile.Light;
         if (light != shown) Fill(light);
         // Without a controller the drawing still shows what the light would do
         pad.Show(s.Input, s.Pad != null ? s.Light : LightEffect.At(light, clock.Elapsed, null, false));
@@ -95,12 +97,19 @@ sealed class LightPage
         filling = false;
     }
 
-    void SetColor() => Set(s => s with { Color = Rgb.FromHue(hue.Value, saturation.Value / 100) });
+    void SetColor() => SetColor(Rgb.FromHue(hue.Value, saturation.Value / 100));
+
+    void SetColor(Rgb color)
+    {
+        if (filling) return;
+        colorChosen(profile.Editing);
+        Set(s => s with { Color = color });
+    }
 
     void Set(Func<LightSettings, LightSettings> change)
     {
         if (filling) return;
         profile.Change(p => p with { Light = change(p.Light) });
-        Fill(profile.Current.Light);
+        Fill(profile.Edited.Profile.Light);
     }
 }

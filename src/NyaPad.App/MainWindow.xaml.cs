@@ -85,6 +85,7 @@ partial class MainWindow : Window
     {
         var changed = page != current;
         current = page;
+        if (page != Page.Control) profile.Editing = 1; // everywhere else it is about the active profile
         PageHost.Content = pages[page].View;
         var place = Place(page);
         MovePill(nav[place], changed);

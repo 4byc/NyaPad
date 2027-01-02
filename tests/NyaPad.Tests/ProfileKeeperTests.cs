@@ -20,6 +20,52 @@ public sealed class ProfileKeeperTests : IDisposable
     static Profile Dimmer(Profile p) => p with { Light = p.Light with { Brightness = p.Light.Brightness - 10 } };
 
     [Fact]
+    public void A_player_can_have_another_profile_and_edit_it()
+    {
+        IReadOnlyDictionary<int, Profile> players = new Dictionary<int, Profile>();
+        keeper.PlayersChanged += p => players = p;
+        keeper.Load();
+        Assert.Equal(keeper.Active, keeper.Of(2));
+        keeper.MakeOwn(2);
+        Assert.Equal("P2", keeper.Of(2).Name);
+        Assert.True(keeper.Active.IsDefault); // making one doesn't select it
+        keeper.Editing = 2;
+        keeper.Change(Dimmer);
+        Assert.Equal((100, 90), (keeper.Current.Light.Brightness, players[2].Light.Brightness));
+        keeper.Editing = 1;
+        keeper.Change(p => Dimmer(Dimmer(p)));
+        Assert.Equal((80, 90), (keeper.Current.Light.Brightness, players[2].Light.Brightness));
+        keeper.Flush();
+        Assert.Equal(keeper.Of(2).Id, Store.Load().Players![2]);
+        keeper.Delete(keeper.Of(2).Id);
+        Assert.Empty(players);
+        Assert.Equal(keeper.Active, keeper.Of(2));
+    }
+
+    [Fact]
+    public void A_player_goes_back_to_the_active_profile()
+    {
+        keeper.Load();
+        keeper.Add("Racing");
+        var racing = keeper.Active.Id;
+        keeper.Assign(1, 0); // player 1 has the active profile, so this selects it
+        Assert.True(keeper.Active.IsDefault);
+        keeper.Assign(2, racing);
+        Assert.True(keeper.HasOwn(2));
+        keeper.Assign(2, 999);
+        Assert.Equal(racing, keeper.Of(2).Id);
+        keeper.Assign(2, null);
+        Assert.False(keeper.HasOwn(2));
+    }
+
+    [Fact]
+    public void Player_profiles_edited_by_hand_are_cleaned()
+    {
+        var set = ProfileSet.From(Profile.Default) with { Players = new Dictionary<int, int> { [1] = 0, [2] = 0, [3] = 7 } };
+        Assert.Equal([2], set.Checked().Players!.Keys);
+    }
+
+    [Fact]
     public void Loaded_profile_is_applied()
     {
         new ProfileStore(OldPath).Save(Dimmer(Profile.Default));

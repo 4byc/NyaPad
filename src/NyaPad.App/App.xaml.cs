@@ -88,22 +88,30 @@ partial class App : Application
         engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write, settings.OtherPads), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes), PlayerColors = settings.PlayerColors ?? [] };
         var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
+        profile.PlayersChanged += p => engine.PlayerProfiles = p;
+        profile.EditingChanged += n => engine.Watch = n;
         profile.Load();
         if (store.Problem != null) log.Write(store.Problem);
         new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
+        Action<int> openPlayer = _ => { }; // on the current pages
         var players = new PlayerLinks(engine.SetNumber, id => engine.TestRumble(id), id => engine.Disconnect(id),
-            n => settings.PlayerColors?.TryGetValue(n, out var c) == true ? c : null, SetPlayerColor);
+            n => settings.PlayerColors?.TryGetValue(n, out var c) == true ? c : null, SetPlayerColor, profile, n => openPlayer(n));
         ControlPage? controls = null; // the last one made, to open the new one at the same part
         window = new MainWindow(() => engine.Status, Pages(), profile, () => openSetup(), NextTheme);
 
         Dictionary<Page, IPage> Pages()
         {
             var setup = new SetupPage(engine.Start, FinishSetup);
-            var control = new ControlPage(profile, () => engine.TestRumble(), GoHome);
+            var control = new ControlPage(profile, TestRumble, GoHome, n => SetPlayerColor(n, null));
             if (controls != null) control.Open(controls.Section);
             controls = control;
             openSetup = OpenSetup;
+            openPlayer = n =>
+            {
+                profile.Editing = n;
+                window!.Open(Page.Control);
+            };
             return new()
             {
                 [Page.Home] = new HomePage(profile, new HomeLinks(engine.Start, OpenSetup, () => engine.Disconnect(), OpenControl, players), () => store.Problem),
@@ -112,6 +120,12 @@ partial class App : Application
                 [Page.Setup] = setup,
                 [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice, settings.OtherPads, SetOtherPads),
             };
+
+            void TestRumble()
+            {
+                var pad = profile.Editing == 1 ? null : engine.Status.Players.FirstOrDefault(p => p.Number == profile.Editing && p.Connected)?.Pad.Id;
+                if (profile.Editing == 1 || pad != null) engine.TestRumble(pad);
+            }
 
             void GoHome() => window!.Open(Page.Home);
 
@@ -147,6 +161,7 @@ partial class App : Application
 
         void SetPlayerColor(int number, Rgb? color)
         {
+            if (color == null && settings.PlayerColors?.ContainsKey(number) != true) return;
             var colors = new Dictionary<int, Rgb>(settings.PlayerColors ?? []);
             if (color is { } c) colors[number] = c;
             else colors.Remove(number);

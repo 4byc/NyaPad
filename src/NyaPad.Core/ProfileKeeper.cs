@@ -4,6 +4,7 @@ namespace NyaPad.Core;
 public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, Action<string> log)
 {
     bool failing;
+    int editing = 1;
     static readonly TimeSpan ReopenTime = TimeSpan.FromSeconds(60);
 
     int? followed; // the profile whose game is running
@@ -16,18 +17,65 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     public Profile Current => Active.Profile;
     public bool Unsaved { get; private set; }
 
+    /// <summary>The profiles of the players that have their own one; called after every change.</summary>
+    public event Action<IReadOnlyDictionary<int, Profile>>? PlayersChanged;
+    public event Action<int>? EditingChanged;
+
+    /// <summary>The player whose profile <see cref="Change"/> edits. For player 1 that is the active one.</summary>
+    public int Editing
+    {
+        get => editing;
+        set
+        {
+            if (editing == value) return;
+            editing = value;
+            EditingChanged?.Invoke(value);
+        }
+    }
+
+    public ProfileEntry Edited => Of(Editing);
+
+    /// <summary>The profile a player uses.</summary>
+    public ProfileEntry Of(int player) => player > 1 && Set.Players?.TryGetValue(player, out var id) == true && Set.Find(id) is { } own ? own : Active;
+
+    public bool HasOwn(int player) => player > 1 && Set.Players?.ContainsKey(player) == true;
+
+    /// <summary>Gives a player a profile; null is the active one again. Player 1 always has the active one, so for that player it is selected.</summary>
+    public void Assign(int player, int? id)
+    {
+        if (id is { } known && Set.Find(known) == null) return;
+        if (player <= 1)
+        {
+            if (id is { } chosen) Select(chosen);
+            return;
+        }
+        if ((HasOwn(player) ? Set.Players![player] : null as int?) == id) return;
+        var players = new Dictionary<int, int>(Set.Players ?? new Dictionary<int, int>());
+        if (id is { } own) players[player] = own;
+        else players.Remove(player);
+        Edit(Set with { Players = players });
+    }
+
+    /// <summary>Copies the profile a player has now into a new one, only for that player.</summary>
+    public void MakeOwn(int player)
+    {
+        if (player > 1) Assign(player, Create($"P{player}", Of(player).Profile));
+    }
+
     public void Load()
     {
         Set = store.Load();
         Activate(Set.Selected);
+        TellPlayers();
     }
 
     public void Change(Func<Profile, Profile> change)
     {
-        var next = change(Current);
-        if (next == Current) return;
-        Edit(Set.With(Active.Id, i => i with { Profile = next }));
-        Activate(Active.Id);
+        var (id, now) = (Edited.Id, Edited.Profile);
+        var next = change(now);
+        if (next == now) return;
+        Edit(Set.With(id, i => i with { Profile = next }));
+        if (id == Active.Id) Activate(id);
     }
 
     /// <summary>Chosen by hand. During a game it stays until the game closes.</summary>
@@ -43,13 +91,15 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     /// <summary>Makes a copy of the active profile and selects it.</summary>
     public void Add(string name) => Add(name, Current);
 
-    void Add(string name, Profile from)
+    void Add(string name, Profile from) => Select(Create(name, from));
+
+    int Create(string name, Profile from)
     {
         var (unique, n) = (name, 2);
         while (Set.Items.Any(i => i.Name == unique)) unique = $"{name} {n++}";
         var id = Set.Items.Max(i => i.Id) + 1;
         Edit(Set with { Items = [.. Set.Items, new ProfileEntry(id, unique, null, from)] });
-        Select(id);
+        return id;
     }
 
     /// <summary>An open app was chosen: uses its profile, or makes one for it with the default settings.</summary>
@@ -95,7 +145,7 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     public void Delete(int id)
     {
         if (id == ProfileEntry.DefaultId || Set.Find(id) == null) return;
-        Edit(new ProfileSet(Set.Selected == id ? ProfileEntry.DefaultId : Set.Selected, [.. Set.Items.Where(i => i.Id != id)]));
+        Edit(Set with { Selected = Set.Selected == id ? ProfileEntry.DefaultId : Set.Selected, Items = [.. Set.Items.Where(i => i.Id != id)], Players = Set.Players?.Where(p => p.Value != id).ToDictionary() });
         if (followed == id) (followed, closedAt) = (null, null);
         if (Active.Id == id) Activate(Set.Selected);
     }
@@ -147,7 +197,13 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
         Active = Set.Find(Active.Id)!;
     }
 
-    void Edit(ProfileSet next) => (Set, Unsaved) = (next, true);
+    void Edit(ProfileSet next)
+    {
+        (Set, Unsaved) = (next, true);
+        TellPlayers();
+    }
+
+    void TellPlayers() => PlayersChanged?.Invoke((Set.Players ?? new Dictionary<int, int>()).ToDictionary(p => p.Key, p => Of(p.Key).Profile));
 
     void Activate(int id)
     {
@@ -166,6 +222,7 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
             (Set, Unsaved, followed, closedAt) = (set, false, null, null);
             open.Clear();
             Activate(Set.Selected);
+            TellPlayers();
             return;
         }
         if (!Unsaved) return;

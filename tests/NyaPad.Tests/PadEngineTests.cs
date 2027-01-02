@@ -619,6 +619,40 @@ public sealed class PadEngineTests : IDisposable
     }
 
     [Fact]
+    public void A_player_can_have_an_own_profile()
+    {
+        var own = new Profile { Output = OutputMode.PlayStation, Buttons = ButtonMap.Default.With(PadInput.Cross, PadInput.Circle), Triggers = new() { Left = TriggerMode.Heavy } };
+        engine.Start();
+        source.Do(s => s.Connect(Pad with { HasTriggers = true }));
+        source.Do(s => s.Connect(Pad2 with { HasTriggers = true }));
+        Wait(s => s.Players.Count == 2);
+        engine.PlayerProfiles = new Dictionary<int, Profile> { [2] = own };
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Count == 1, 2000));
+        Assert.Equal((2u, own.Triggers), source.Triggers.Single()); // not on the first player's
+        source.Do(s => s.Send(2, new PadState { Buttons = PadButtons.Cross }));
+        Assert.True(SpinWait.SpinUntil(() => submitted.Any(x => x.Buttons == 0x2000), 2000));
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Cross }));
+        Assert.True(SpinWait.SpinUntil(() => submitted.Any(x => x.Buttons == 0x1000), 2000));
+        Assert.Equal(OutputMode.Xbox, engine.Status.Output); // the mode is for everyone
+        engine.SetNumber(2, 1); // the profile belongs to the number
+        Assert.True(SpinWait.SpinUntil(() => source.Triggers.Contains((1u, own.Triggers)) && source.Triggers.Contains((2u, TriggerSettings.Off)), 2000));
+    }
+
+    [Fact]
+    public void Status_shows_the_watched_player()
+    {
+        StartWithTwo();
+        source.Do(s => s.Send(2, new PadState { LeftX = 9 }));
+        engine.Watch = 2;
+        Wait(s => s.Input.LeftX == 9);
+        source.Do(s => s.Send(1, new PadState { LeftX = 5 }));
+        Thread.Sleep(50);
+        Assert.Equal(9, engine.Status.Input.LeftX);
+        engine.Watch = 1;
+        Wait(s => s.Input.LeftX == 5);
+    }
+
+    [Fact]
     public void A_player_who_does_not_return_leaves_the_list()
     {
         StartWithTwo();

@@ -30,12 +30,16 @@ sealed class ControlPage : IPage
     public ControlSection Section => (ControlSection)tabs.Current;
     public void Open(ControlSection section) => tabs.Open((int)section);
     readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under Mode to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Mode supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
+    readonly TextBlock title;
+    readonly Border shared, modeNote;
+    readonly TextBlock sharedText = Ui.T("");
     Profile? shown;
+    OutputMode shownMode;
     bool filling;
 
     public FrameworkElement View { get; }
 
-    public ControlPage(ProfileKeeper profile, Action testRumble, Action back)
+    public ControlPage(ProfileKeeper profile, Action testRumble, Action back, Action<int> colorChosen)
     {
         this.profile = profile;
         foreach (var from in ButtonMap.Inputs) rows.Add(MakeRow(from));
@@ -48,7 +52,7 @@ sealed class ControlPage : IPage
         output = new OutputCard(Set);
         touch = new TouchCard(Set);
         triggers = new TriggerCard(Set);
-        light = new LightPage(profile);
+        light = new LightPage(profile, colorChosen);
         check = new CheckCard((l, r) => Set(p => p with
         {
             LeftStick = l is { } a ? p.LeftStick with { DeadZone = a } : p.LeftStick,
@@ -68,21 +72,39 @@ sealed class ControlPage : IPage
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble))));
         unused = [buttons, shake, touch.View, sticks, triggers.View];
 
+        modeNote = Ui.Card(Ui.Stack(
+            Ui.T("Mode", 15, bold: true),
+            Ui.T(L.T("The mode is the same for all players and comes from P1's profile.", "Mode sama untuk semua pemain, ikut profil P1."), fg: Theme.Muted, top: 4)));
+        shared = Ui.Card(Ui.Stack(sharedText, Ui.Buttons(Ui.Button(L.T("Make a separate profile", "Buat profil sendiri"), () => profile.MakeOwn(profile.Editing), primary: true))), Theme.AccentSoft, Theme.AccentSoft);
+
         tabs = new Tabs("control",
-            ("Mode", new Columns(output.View, shake)),
+            ("Mode", new Columns(Ui.Stack(output.View, modeNote), shake)),
             (L.T("Light", "Lampu"), light.View),
             (L.T("Buttons", "Tombol"), buttons),
             (L.T("Touchpad and motion", "Touchpad dan gerak"), touch.View),
             (L.T("Sticks and triggers", "Stik dan trigger"), new Columns(sticks, triggers.View)),
             (L.T("Check", "Cek"), check.View));
-        View = Ui.Stack(Ui.Head(L.T("Controls", "Kontrol"), back), tabs.Bar, notUsed, tabs.Content);
+        var head = Ui.Head("", back);
+        title = head.Children.OfType<TextBlock>().First();
+        View = Ui.Stack(head, shared, tabs.Bar, notUsed, tabs.Content);
     }
 
     public void Show(EngineStatus s)
     {
-        var p = profile.Current;
-        notUsed.Show(p.Output == OutputMode.Native && Section is ControlSection.Buttons or ControlSection.Touchpad or ControlSection.Sticks);
-        if (p != shown) Fill(p);
+        var (p, mode, number) = (profile.Edited.Profile, profile.Current.Output, profile.Editing);
+        var mine = profile.Edited.Id != profile.Active.Id;
+        title.Text = number == 1 ? L.T("Controls", "Kontrol") : L.T($"Controls for P{number}", $"Kontrol P{number}") + (mine && profile.Edited.Title != $"P{number}" ? $" · {profile.Edited.Title}" : "");
+        shared.Show(number > 1 && !mine);
+        sharedText.Text = L.T($"P{number} uses the same profile as P1, so a change here is for both.", $"P{number} pakai profil yang sama dengan P1, jadi perubahan di sini berlaku untuk keduanya.");
+        output.View.Show(!mine);
+        modeNote.Show(mine);
+        if (number > 1)
+        {
+            var player = s.Players.FirstOrDefault(x => x.Number == number && x.Connected);
+            s = s with { Pad = player?.Pad, Battery = player?.Battery, Charging = player?.Charging ?? false };
+        }
+        notUsed.Show(mode == OutputMode.Native && Section is ControlSection.Buttons or ControlSection.Touchpad or ControlSection.Sticks);
+        if (p != shown || mode != shownMode) Fill(p);
         foreach (var r in rows) r.Frame.Background = Pressed(s.Input, r.From) ? Theme.NavSelected : System.Windows.Media.Brushes.Transparent;
         check.Show(s);
         touch.Show(s);
@@ -103,14 +125,14 @@ sealed class ControlPage : IPage
         reset.Opacity = reset.IsEnabled ? 1 : 0.45;
         noConfirm.Show(!ButtonMap.Inputs.Any(i => p.Buttons[i] is PadInput.Cross or PadInput.Circle));
         output.Fill(p.Output);
-        foreach (var card in unused) card.Enable(p.Output != OutputMode.Native);
+        foreach (var card in unused) card.Enable(profile.Current.Output != OutputMode.Native);
         rumble.Value = p.Rumble;
         rumbleText.Text = p.Rumble == 0 ? L.T("Off", "Mati") : $"{p.Rumble}%";
         touch.Fill(p);
         triggers.Fill(p.Triggers);
         left.Fill(p.LeftStick);
         right.Fill(p.RightStick);
-        shown = p;
+        (shown, shownMode) = (p, profile.Current.Output);
         filling = false;
     }
 
@@ -118,7 +140,7 @@ sealed class ControlPage : IPage
     {
         if (filling) return;
         profile.Change(change);
-        Fill(profile.Current);
+        Fill(profile.Edited.Profile);
     }
 
     static readonly PadInput[][] Groups =
