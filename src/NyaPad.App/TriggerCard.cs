@@ -15,8 +15,8 @@ sealed class TriggerCard
     readonly RadioButton[] left, right;
     readonly Slider strength = Ui.Bar(L.T("Trigger strength", "Kekuatan trigger"), 100, 5);
     readonly TextBlock strengthText = Ui.T("", fg: Theme.Muted);
-    readonly DockPanel strengthRow;
-    readonly TextBlock title = Ui.T("", 15, bold: true), about = Ui.T("", 12.5, Theme.Muted, top: 2);
+    readonly DockPanel strengthRow, leftRow, rightRow;
+    readonly TextBlock title = Ui.T("", 15, bold: true), about = Ui.T("", 13, Theme.Muted, top: 2);
 
     public FrameworkElement View { get; }
 
@@ -34,12 +34,25 @@ sealed class TriggerCard
         strength.Minimum = 5;
         strength.ValueChanged += (_, _) => Set(t => t with { Strength = (int)Math.Round(strength.Value) });
         strengthRow = Ui.Row(L.T("Strength", "Kekuatan"), strength, strengthText);
+        leftRow = Ui.Row("L2", new Choices(left), width: 34);
+        rightRow = Ui.Row("R2", new Choices(right), width: 34);
         View = Ui.Card(Ui.Stack(
             title,
             about,
-            Ui.Row("L2", Ui.Wrap(left)),
-            Ui.Row("R2", Ui.Wrap(right)),
+            leftRow,
+            rightRow,
             strengthRow));
+    }
+
+    /// <summary>The names of the triggers on this controller.</summary>
+    public void Name(bool xbox)
+    {
+        foreach (var (row, buttons, ps, other) in new[] { (leftRow, left, "L2", "LT"), (rightRow, right, "R2", "RT") })
+        {
+            var text = xbox ? other : ps;
+            ((TextBlock)row.Children[0]).Text = text;
+            foreach (var (b, m) in buttons.Zip(Modes)) System.Windows.Automation.AutomationProperties.SetName(b, $"{text} {m.Name}");
+        }
     }
 
     /// <summary>Whether the controller has adaptive triggers itself.</summary>

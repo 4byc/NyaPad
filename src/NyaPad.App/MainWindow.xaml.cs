@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
@@ -14,6 +16,7 @@ partial class MainWindow : Window
     readonly Func<EngineStatus> status;
     Dictionary<Page, IPage> pages = [];
     readonly Dictionary<Page, Button> nav = [];
+    readonly Dictionary<Page, string> names = [];
     readonly DispatcherTimer timer;
     readonly ProfileKeeper profile;
     readonly Action openSetup, nextTheme;
@@ -21,6 +24,7 @@ partial class MainWindow : Window
     Button size = null!;
     Page current;
     bool greeted;
+    EngineStatus? told; // up to here it was read out
 
     /// <summary>Set before closing for real. Otherwise closing only hides the window.</summary>
     public bool Exiting { get; set; }
@@ -42,6 +46,7 @@ partial class MainWindow : Window
         };
         Activated += (_, _) => Motion.Awake(IsVisible);
         Deactivated += (_, _) => Motion.Awake(false);
+        Root.SizeChanged += (_, _) => FitBar();
         Side.SizeChanged += (_, _) => MovePill(nav[Place(current)], false);
         StateChanged += (_, _) =>
         {
@@ -74,7 +79,7 @@ partial class MainWindow : Window
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand, true); // part of it is in the strip that moves the window
         Brand.Children.Add(brand);
         brand.ToolTip = L.T("Home", "Utama");
-        System.Windows.Automation.AutomationProperties.SetName(brand, L.T("NyaPad, go to Home", "NyaPad, ke Utama"));
+        AutomationProperties.SetName(brand, L.T("NyaPad, go to Home", "NyaPad, ke Utama"));
         bar = new ProfileBar(profile, () => Open(Page.Home), () => Open(Page.Profiles));
         Bar.Content = bar.View;
         SetWindowButtons();
@@ -88,12 +93,16 @@ partial class MainWindow : Window
         if (page is not (Page.Control or Page.Pad)) profile.Editing = 1; // everywhere else it is about the active profile
         PageHost.Content = pages[page].View;
         var place = Place(page);
+        foreach (var (p, b) in nav) AutomationProperties.SetName(b, p == place ? L.T($"{names[p]}, open now", $"{names[p]}, sedang dibuka") : names[p]);
         MovePill(nav[place], changed);
-        Bar.Show(page != Page.Setup);
+        FitBar();
         if (changed) pages[page].Enter();
 
         Refresh();
     }
+
+    // On a small home page the controllers need the room, and the profiles are in the menu too
+    void FitBar() => Bar.Show(current != Page.Setup && !(current == Page.Home && Root.ActualHeight is > 0 and < 620));
 
     // A controller and its settings are opened from the home page, so they belong to it
     static Page Place(Page page) => page is Page.Control or Page.Pad ? Page.Home : page;
@@ -149,8 +158,22 @@ partial class MainWindow : Window
 
     public void Refresh()
     {
-        pages[current].Show(status());
+        var now = status();
+        pages[current].Show(now);
+        Tell(now);
         bar.Show(atHome: current == Page.Home);
+    }
+
+    // For screen readers, on every page
+    void Tell(EngineStatus now)
+    {
+        if (told is { } before && !ReferenceEquals(before, now) && AutomationPeer.ListenerExists(AutomationEvents.Notification) && UIElementAutomationPeer.CreatePeerForElement(this) is { } peer)
+        {
+            var news = StatusNews.Between(before, now).ToList();
+            if (now.State != before.State && now.State is EngineState.DriverMissing or EngineState.Failed or EngineState.Stopped) news.Insert(0, $"{StatusText.Headline(now)}. {StatusText.Detail(now)}");
+            foreach (var text in news) peer.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.All, text, "status");
+        }
+        told = now;
     }
 
     void RunTimer() => timer.IsEnabled = IsVisible && WindowState != WindowState.Minimized;
@@ -182,7 +205,7 @@ partial class MainWindow : Window
         ((TextBlock)size.Content).Text = full ? "\uE923" : "\uE922";
         var name = full ? L.T("Restore size", "Kembalikan ukuran") : L.T("Maximize", "Besarkan");
         size.ToolTip = name;
-        System.Windows.Automation.AutomationProperties.SetName(size, name);
+        AutomationProperties.SetName(size, name);
     }
 
     void AddNav(Panel host, Page page, string glyph, string text, Action? open = null)
@@ -193,7 +216,7 @@ partial class MainWindow : Window
         label.Margin = new Thickness(10, 0, 0, 0);
         row.Children.Add(label);
         var button = Motion.Press(new Button { Content = row, Style = (Style)FindResource("NavItem") });
-        System.Windows.Automation.AutomationProperties.SetName(button, text);
+        names[page] = text;
         button.Click += (_, _) => (open ?? (() => Open(page)))();
         nav[page] = button;
         host.Children.Add(button);

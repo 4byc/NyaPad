@@ -30,10 +30,10 @@ sealed class OutputCard
             return b;
         })];
         View = Ui.Card(Ui.Stack(
-            Ui.T(L.T("Games see", "Terbaca di game sebagai"), 15, bold: true),
-            Ui.Wrap(modes),
+            Ui.Heading(L.T("Games see", "Terbaca di game sebagai")),
+            new Choices(modes),
             about,
-            Ui.T(L.T("If a game is already running, you may need to reopen it after a change.", "Kalau game sedang jalan, mungkin perlu dibuka ulang setelah diganti."), 12, Theme.Muted, top: 6)));
+            Ui.T(L.T("If a game is already running, you may need to reopen it after a change.", "Kalau game sedang jalan, mungkin perlu dibuka ulang setelah diganti."), 13, Theme.Muted, top: 6)));
     }
 
     public void Fill(OutputMode mode)

@@ -38,16 +38,14 @@ sealed class SettingsPage : IPage
             };
             return b;
         });
-        var languageRow = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var b in languages) languageRow.Children.Add(b);
+        var languageRow = new Choices(languages) { Margin = new Thickness(0, 5, 0, 0) };
 
-        var idle = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var minutes in AppSettings.IdleChoices)
+        var idle = new Choices(AppSettings.IdleChoices.Select(minutes =>
         {
-            var b = new RadioButton { Content = minutes == 0 ? L.T("Never", "Jangan") : $"{minutes} min", IsChecked = minutes == idleMinutes, GroupName = "idle", Style = (Style)Application.Current.FindResource("Choice") };
+            var b = new RadioButton { Content = minutes == 0 ? L.T("Never", "Jangan") : L.T($"{minutes} min", $"{minutes} mnt"), IsChecked = minutes == idleMinutes, GroupName = "idle", Style = (Style)Application.Current.FindResource("Choice") };
             b.Click += (_, _) => setIdle(minutes);
-            idle.Children.Add(b);
-        }
+            return b;
+        })) { Margin = new Thickness(0, 10, 0, 0) };
 
         var lowBattery = Ui.Check(L.T("Tell me when the battery is low", "Beri tahu kalau baterai tinggal sedikit"), setBatteryNotice);
         (lowBattery.IsChecked, lowBattery.Margin) = (batteryNotice, new Thickness(0, 10, 0, 0));
@@ -62,21 +60,21 @@ sealed class SettingsPage : IPage
         View = Ui.Stack(
             Ui.Title(L.T("Settings", "Pengaturan")),
             new Columns(Ui.Stack(
-            Ui.Card(Ui.Stack(Ui.T(L.T("Theme", "Tema"), 15, bold: true), themes)),
-            Ui.Card(Ui.Stack(Ui.T("Language / Bahasa", 15, bold: true), languageRow)),
-            Ui.Card(Ui.Stack(Ui.T(L.T("Battery: turn off an unused controller", "Baterai: matikan controller yang tidak dipakai"), 15, bold: true), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle, lowBattery))), Ui.Stack(
-            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4), Spaced(others), Ui.T(L.T("Also in Xbox mode, by cable or with their own dongle. Their lights can't be set here.", "Termasuk yang mode Xbox, lewat kabel atau dongle bawaannya. Lampunya tidak bisa diatur di sini."), fg: Theme.Muted, top: 4))),
+            Ui.Card(Ui.Stack(Ui.Heading(L.T("Theme", "Tema")), themes)),
+            Ui.Card(Ui.Stack(Ui.Heading("Language / Bahasa"), languageRow)),
+            Ui.Card(Ui.Stack(Ui.Heading(L.T("Battery: turn off an unused controller", "Baterai: matikan controller yang tidak dipakai")), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle, lowBattery))), Ui.Stack(
+            Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4), Spaced(others), Ui.T(L.T("Also in Xbox mode, by cable or with their own dongle. Can yours switch between PS and Xbox? PS mode usually gives more: touchpad, motion, light and battery, if it has them.", "Termasuk yang mode Xbox, lewat kabel atau dongle bawaannya. Gamepadmu bisa ganti mode PS dan Xbox? Mode PS biasanya lebih lengkap: touchpad, gerak, lampu, dan baterai, kalau memang ada."), fg: Theme.Muted, top: 4))),
             Ui.Card(Ui.Stack(
-                Ui.T(L.T("Controller not showing up?", "Controller tidak terlihat?"), 15, bold: true),
+                Ui.Heading(L.T("Controller not showing up?", "Controller tidak terlihat?")),
                 Ui.T(L.T("This stops NyaPad and shows the controllers it was hiding.", "Ini menghentikan NyaPad dan memunculkan lagi controller yang disembunyikannya."), fg: Theme.Muted, top: 2),
                 restoreResult,
                 Ui.Buttons(restoreButton, startButton))),
             Reset.View,
             Ui.Card(Ui.Stack(
-                Ui.T("Log", 15, bold: true),
+                Ui.Heading("Log"),
                 Ui.T(L.T("A record of events and errors, useful when something goes wrong.", "Catatan kejadian dan error, berguna kalau ada masalah."), fg: Theme.Muted, top: 2),
                 Ui.Buttons(Ui.Button(L.T("Open log folder", "Buka folder log"), () => Shell.Open(logFolder))))))),
-            Ui.T($"NyaPad {version}", 12.5, Theme.Muted));
+            Ui.T($"NyaPad {version}", 13, Theme.Muted));
     }
 
     static CheckBox Spaced(CheckBox box)

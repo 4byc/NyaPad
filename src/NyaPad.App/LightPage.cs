@@ -56,7 +56,7 @@ sealed class LightPage
         lowBattery.Click += (_, _) => Set(s => s with { LowBatteryWarning = lowBattery.IsChecked == true });
 
         settings = Ui.Card(Ui.Stack(
-                Ui.Row(L.T("Effect", "Efek"), Ui.Wrap(modes)),
+                Ui.Row(L.T("Effect", "Efek"), new Choices(modes)),
                 Ui.Row(L.T("Presets", "Pilihan"), Ui.Wrap(presets)),
                 Ui.Row(L.T("Color", "Warna"), hue),
                 Ui.Row(L.T("Saturation", "Kepekatan"), saturation),

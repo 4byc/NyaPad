@@ -27,7 +27,7 @@ sealed class ResetCard
         (confirm.Foreground, confirm.BorderBrush) = (Theme.Bad, Theme.Bad);
         cancel = Ui.Button(L.T("Cancel", "Batal"), () => Set(asking: false, done: false));
         View = Ui.Card(Ui.Stack(
-            Ui.T(L.T("Reset to defaults", "Kembalikan ke awal"), 15, bold: true),
+            Ui.Heading(L.T("Reset to defaults", "Kembalikan ke awal")),
             about,
             note,
             Ui.Buttons(start, confirm, cancel)));

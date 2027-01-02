@@ -11,6 +11,7 @@ public sealed class PadEngine(
     Func<EngineParts> build, Func<IEnumerable<string>> processNames, Action<string>? log = null, EngineTiming? timing = null) : IDisposable
 {
     static readonly TimeSpan LightInterval = TimeSpan.FromMilliseconds(50); // every color is a message to the controller
+    static readonly TimeSpan InputInterval = TimeSpan.FromMilliseconds(30);
     static readonly TimeSpan TestLength = TimeSpan.FromMilliseconds(500);
     const byte TestStrength = 200;
     const float HandMotion = 0.3f; // radians per second; a controller on a table turns much less
@@ -145,6 +146,7 @@ public sealed class PadEngine(
         (uint Pad, bool On)? sentMotion = null;
         var mouse = new MouseControl(parts.Mouse);
         var nextLight = TimeSpan.Zero;
+        var (inputChanged, nextInputs) = (false, TimeSpan.Zero);
 
         IEnumerable<Live> Active() => pads.Values.Where(l => session.IsActive(l.Pad.Id));
 
@@ -334,7 +336,7 @@ public sealed class PadEngine(
             GiveProfiles();
             FindShown();
             List<PlayerStatus> players = [.. session.Players.Select(p => p.Active is { } id && pads[id] is var l
-                ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed, p.Mode)
+                ? new PlayerStatus(p.Number, l.Pad, true, p.Plays, l.Battery, l.Charging, l.Pressed, p.Mode, l.Input)
                 : new PlayerStatus(p.Number, p.Pad, false, p.Plays, Mode: p.Mode))];
             var main = session.ActiveId is { } active ? pads[active] : null;
             status = status with { Players = players.SequenceEqual(status.Players) ? status.Players : players, Battery = main?.Battery, Charging = main?.Charging ?? false };
@@ -427,6 +429,7 @@ public sealed class PadEngine(
             if (!pads.TryGetValue(id, out var l)) return;
             l.Watch.See(state, clock.Elapsed);
             l.Input = state;
+            inputChanged = true;
             if (!session.IsActive(id)) return;
             Send(l);
             var ms = (source.NowNs - at) / 1e6;
@@ -515,6 +518,13 @@ public sealed class PadEngine(
                 var before = clock.Elapsed;
                 ShowLight();
                 lights.Add((clock.Elapsed - before).TotalMilliseconds);
+            }
+
+            // For the drawings of all players; for every state it would be a lot of work that nobody sees
+            if (inputChanged && clock.Elapsed >= nextInputs)
+            {
+                (inputChanged, nextInputs) = (false, clock.Elapsed + InputInterval);
+                ShowPlayers();
             }
 
             if (clock.Elapsed >= nextDelay)

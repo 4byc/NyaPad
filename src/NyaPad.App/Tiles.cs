@@ -12,10 +12,21 @@ sealed class Tile
     readonly TextBlock value = Ui.T("", 13, Theme.Muted);
 
     public Button View { get; }
-    public string Value { set => this.value.Text = value; }
+    readonly string name;
+
+    public string Value
+    {
+        set
+        {
+            if (this.value.Text == value) return;
+            this.value.Text = value;
+            AutomationProperties.SetName(View, $"{name}: {value}");
+        }
+    }
 
     public Tile(string name, FrameworkElement picture, Action open, bool accent = false)
     {
+        this.name = name;
         (value.TextWrapping, value.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
         var words = Ui.Stack(Ui.T(name, accent ? 22 : 18, bold: true), value);
         words.Margin = new Thickness(0, 8, 0, 0);
@@ -59,7 +70,25 @@ sealed class TileGrid : Panel
             places[i] = new Rect(column * (part + Gap), row * (height + Gap), part * span + Gap * (span - 1), height);
             column += span;
         }
+        FillLastRow(places, parts, width);
         return (places, (row + 1) * (height + Gap) - Gap);
+    }
+
+    // A few tiles in the last row share all of it, so there is no hole next to them
+    static void FillLastRow(Rect[] places, int parts, double width)
+    {
+        var bottom = places.Max(p => p.Y);
+        var last = Enumerable.Range(0, places.Length).Where(i => places[i].Width > 0 && places[i].Y == bottom).ToArray();
+        var room = width - Gap * (last.Length - 1);
+        var used = last.Sum(i => places[i].Width);
+        if (used >= room - 1) return;
+        var x = 0.0;
+        foreach (var i in last)
+        {
+            var wide = places[i].Width * room / used;
+            places[i] = new Rect(x, places[i].Y, wide, places[i].Height);
+            x += wide + Gap;
+        }
     }
 
     protected override Size MeasureOverride(Size room)
@@ -178,10 +207,10 @@ static class Pictures
     });
 
     /// <summary>Both triggers, filled as far as they are pulled.</summary>
-    public static Picture<(short Left, short Right)> Triggers() => new(130, 110, default, (dc, s) =>
+    public static Picture<(short Left, short Right, bool Xbox)> Triggers() => new(130, 110, default, (dc, s) =>
     {
-        One(14, s.Left, "L2");
-        One(74, s.Right, "R2");
+        One(14, s.Left, s.Xbox ? "LT" : "L2");
+        One(74, s.Right, s.Xbox ? "RT" : "R2");
 
         void One(double x, short value, string name)
         {

@@ -15,7 +15,7 @@ sealed class ControlPage : IPage
     readonly ProfileKeeper profile;
     readonly List<Row> rows = [];
     readonly Button reset;
-    readonly TextBlock noConfirm = Ui.T(L.T("No button is ✕ or ○ anymore, so menus in games may be hard to use.", "Tidak ada lagi tombol untuk ✕ atau ○, jadi menu di game mungkin sulit dipakai."), fg: Theme.Warn, top: 8);
+    readonly TextBlock noConfirm = Ui.T(NoConfirm(false), fg: Theme.Warn, top: 8);
     readonly Slider rumble = Ui.Bar(L.T("Rumble", "Getaran"), 100, 5);
     readonly TextBlock rumbleText = Ui.T("", fg: Theme.Muted);
     readonly StickPart left, right;
@@ -30,7 +30,9 @@ sealed class ControlPage : IPage
     public ControlSection Section => (ControlSection)tabs.Current;
     public void Open(ControlSection section) => tabs.Open((int)section);
     readonly Border notUsed = Ui.Card(Ui.T(L.T("These settings don't apply in Original mode. Choose Xbox or PlayStation under Mode to use them.", "Pengaturan ini tidak berlaku di mode Asli. Pilih Xbox atau PlayStation di Mode supaya berlaku.")), Theme.WarnSoft, Theme.Warn);
-    readonly TextBlock title;
+    readonly TextBlock title, about = Ui.T("", 13.5, Theme.Accent2);
+    readonly PadView drawing = new() { Width = 64, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+    bool xboxNames;
     readonly Border shared;
     readonly TextBlock sharedText = Ui.T("");
     Profile? shown;
@@ -60,13 +62,13 @@ sealed class ControlPage : IPage
 
         var sticks = Ui.Card(Ui.Stack(left.View, right.View));
         var buttons = Ui.Card(Ui.Stack(
-                Ui.T(L.T("Buttons", "Tombol"), 15, bold: true),
+                Ui.Heading(L.T("Buttons", "Tombol")),
                 Ui.T(L.T("Press a button on the controller to find it here.", "Tekan tombol di controller untuk mencarinya di sini."), fg: Theme.Muted, top: 2),
                 Spaced(Ui.Wrap(Groups.Select(g => Ui.Stack([.. g.Select(i => rows.First(r => r.From == i).Frame)])))),
                 noConfirm,
                 Ui.Buttons(reset)));
         var shake = Ui.Card(Ui.Stack(
-                Ui.T(L.T("Rumble", "Getaran"), 15, bold: true),
+                Ui.Heading(L.T("Rumble", "Getaran")),
                 Ui.Row(L.T("Strength", "Kekuatan"), rumble, rumbleText),
                 Ui.Buttons(Ui.Button(L.T("Test rumble", "Coba getaran"), testRumble))));
         unused = [buttons, shake, touch.View, sticks, triggers.View];
@@ -82,6 +84,13 @@ sealed class ControlPage : IPage
             (L.T("Check", "Cek"), check.View));
         var head = Ui.Head("", back);
         title = head.Children.OfType<TextBlock>().First();
+        head.Children.Remove(title);
+        about.TextTrimming = TextTrimming.CharacterEllipsis;
+        about.TextWrapping = TextWrapping.NoWrap;
+        var words = Ui.Stack(title, about);
+        words.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(drawing);
+        head.Children.Add(words);
         View = Ui.Stack(head, shared, tabs.Bar, notUsed, tabs.Content);
     }
 
@@ -89,13 +98,18 @@ sealed class ControlPage : IPage
     {
         var (p, number) = (profile.Edited.Profile, profile.Editing);
         var mine = profile.Edited.Id != profile.Active.Id;
-        title.Text = number == 1 ? L.T("Controls", "Kontrol") : L.T($"Controls for P{number}", $"Kontrol P{number}") + (mine && profile.Edited.Title != $"P{number}" ? $" · {profile.Edited.Title}" : "");
         shared.Show(number > 1 && !mine);
         sharedText.Text = L.T($"P{number} uses the same profile as P1, so a change here is for both.", $"P{number} pakai profil yang sama dengan P1, jadi perubahan di sini berlaku untuk keduanya.");
         s = s.For(number);
         notUsed.Show(p.Output == OutputMode.Native && Section is ControlSection.Buttons or ControlSection.Touchpad or ControlSection.Sticks);
         // Without a controller everything can be set
         var pad = s.Pad ?? s.Players.FirstOrDefault(x => x.Number == number)?.Pad;
+        title.Text = pad == null ? $"P{number}" : $"P{number} · {pad.Name}";
+        about.Text = L.T("Profile ", "Profil ") + profile.Edited.Title;
+        drawing.For(pad);
+        drawing.Show(s.Input, s.Pad == null ? default : s.Light);
+        drawing.Opacity = s.Pad == null ? 0.45 : 1;
+        NameButtons(PadView.KindOf(pad) == PadKind.Xbox);
         var (touchpad, motion) = (pad?.HasTouchpad ?? true, pad?.HasMotion ?? true);
         tabs.Show((int)ControlSection.Light, pad?.HasLight ?? true);
         tabs.Show((int)ControlSection.Touchpad, touchpad || motion, touchpad && motion ? L.T("Touchpad and motion", "Touchpad dan gerak") : touchpad ? "Touchpad" : L.T("Motion", "Gerak"));
@@ -176,6 +190,48 @@ sealed class ControlPage : IPage
         _ => Enum.TryParse<PadButtons>(i.ToString(), out var bit) && (s.Buttons & bit) != 0,
     };
 
+    static string NoConfirm(bool xbox)
+    {
+        var (yes, no) = xbox ? ("A", "B") : ("✕", "○");
+        return L.T($"No button is {yes} or {no} anymore, so menus in games may be hard to use.", $"Tidak ada lagi tombol untuk {yes} atau {no}, jadi menu di game mungkin sulit dipakai.");
+    }
+
+    // The names that are printed on this controller
+    void NameButtons(bool xbox)
+    {
+        if (xbox == xboxNames) return;
+        xboxNames = xbox;
+        filling = true;
+        foreach (var r in rows)
+        {
+            r.Label.Text = Name(r.From, xbox);
+            AutomationProperties.SetName(r.Target, r.Label.Text);
+            for (var i = 0; i < ButtonMap.Inputs.Length; i++) r.Target.Items[i] = Name(ButtonMap.Inputs[i], xbox);
+        }
+        noConfirm.Text = NoConfirm(xbox);
+        triggers.Name(xbox);
+        shown = null; // the lists lost what was chosen
+        filling = false;
+    }
+
+    static string Name(PadInput i, bool xbox) => !xbox ? Name(i) : i switch
+    {
+        PadInput.Cross => "A",
+        PadInput.Circle => "B",
+        PadInput.Square => "X",
+        PadInput.Triangle => "Y",
+        PadInput.L1 => "LB",
+        PadInput.R1 => "RB",
+        PadInput.L2 => "LT",
+        PadInput.R2 => "RT",
+        PadInput.L3 => L.T("LS (stick click)", "LS (klik stik)"),
+        PadInput.R3 => L.T("RS (stick click)", "RS (klik stik)"),
+        PadInput.Share => "VIEW",
+        PadInput.Options => "MENU",
+        PadInput.PS => "XBOX",
+        _ => Name(i),
+    };
+
     public static string Name(PadInput i) => i switch
     {
         PadInput.Cross => "✕",
@@ -221,7 +277,7 @@ sealed class ControlPage : IPage
             row.Children.Add(Ui.Stack(
                 Ui.T(title, 15, bold: true),
                 Ui.Row(L.T("Dead zone", "Deadzone"), deadZone, deadZoneText),
-                Ui.Row(L.T("Response", "Respons"), Ui.Wrap(curves))));
+                Ui.Under(L.T("Response", "Respons"), new Choices(curves))));
             View = row;
         }
 

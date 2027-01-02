@@ -17,18 +17,29 @@
             <Grid x:Name="Side">
             <!-- Slides to the open page -->
             <Border x:Name="Pill" Margin="10,0" VerticalAlignment="Top" CornerRadius="19" Background="{DynamicResource NavSelected}"/>
-            <DockPanel Margin="10,16,10,12">
-                <StackPanel x:Name="Brand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,-4,0,14"/>
-                <StackPanel x:Name="NavBottom" DockPanel.Dock="Bottom"/>
-                <StackPanel x:Name="Nav"/>
-            </DockPanel>
+            <!-- In this order for the Tab key -->
+            <Grid Margin="10,16,10,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="Brand" Orientation="Horizontal" Margin="0,-4,0,14"/>
+                <StackPanel x:Name="Nav" Grid.Row="1"/>
+                <StackPanel x:Name="NavBottom" Grid.Row="2"/>
+            </Grid>
             </Grid>
         </Border>
-        <ScrollViewer Grid.Column="1" Margin="0,44,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <!-- The space below keeps the last part clear of the profile bar -->
-            <ContentControl x:Name="PageHost" Focusable="False" Margin="24,2,22,84" MaxWidth="1500"/>
-        </ScrollViewer>
-        <ContentControl x:Name="Bar" Grid.Column="1" Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,0,12,14"/>
+        <Grid Grid.Column="1" Margin="0,44,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ContentControl x:Name="PageHost" Focusable="False" Margin="24,2,22,10" MaxWidth="1500"/>
+            </ScrollViewer>
+            <ContentControl x:Name="Bar" Grid.Row="1" Focusable="False" HorizontalAlignment="Center" Margin="12,8,12,14"/>
+        </Grid>
         <ContentControl x:Name="Cover" Grid.ColumnSpan="2" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <StackPanel x:Name="WindowButtons" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,8,0"/>
     </Grid>

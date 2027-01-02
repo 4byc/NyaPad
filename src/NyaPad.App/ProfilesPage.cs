@@ -36,11 +36,11 @@ sealed class ProfilesPage : IPage
         scroll = Sideways(strip);
         View = Ui.Stack(
             Ui.Title(L.T("Profiles", "Profil")),
-            Ui.T(L.T("Open now", "Sedang terbuka"), 15, bold: true),
+            Ui.Heading(L.T("Open now", "Sedang terbuka")),
             Ui.T(L.T("Click an app to give it its own light, controls and mode. They switch on by themselves whenever it opens.", "Klik aplikasinya untuk memberinya lampu, kontrol, dan mode sendiri. Semuanya aktif otomatis tiap aplikasi itu dibuka."), fg: Theme.Muted, top: 2),
             nothingOpen,
             Sideways(appStrip),
-            Ui.T(L.T("Your profiles", "Profilmu"), 15, bold: true),
+            Ui.Heading(L.T("Your profiles", "Profilmu")),
             scroll,
             editor);
     }
@@ -141,7 +141,7 @@ sealed class ProfilesPage : IPage
 
     sealed class Card
     {
-        readonly TextBlock name = Ui.T("", 15, bold: true), game = Ui.T("", 12.5, Theme.Muted, top: 4), mode = Ui.T("", 12.5, Theme.Muted, top: 2), use = Ui.T("", 12.5, Theme.Accent, bold: true, top: 8);
+        readonly TextBlock name = Ui.T("", 15, bold: true), game = Ui.T("", 13, Theme.Muted, top: 4), mode = Ui.T("", 13, Theme.Muted, top: 2), use = Ui.T("", 12.5, Theme.Accent, bold: true, top: 8);
 
         public int Id { get; }
         public Button View { get; }
@@ -174,7 +174,7 @@ sealed class ProfilesPage : IPage
     sealed class AppTile
     {
         readonly AppIcon icon = new(36);
-        readonly TextBlock title = Ui.T("", 14, bold: true), about = Ui.T("", 12, Theme.Muted, top: 1);
+        readonly TextBlock title = Ui.T("", 14, bold: true), about = Ui.T("", 13, Theme.Muted, top: 1);
 
         public string Name { get; }
         public Button View { get; }
@@ -209,7 +209,7 @@ sealed class ProfilesPage : IPage
         var change = Ui.Button(L.T("Change its settings", "Ubah pengaturannya"), edit, primary: true);
         if (p.IsDefault)
             return Ui.Card(Ui.Stack(
-                Ui.T(p.Title, 15, bold: true),
+                Ui.Heading(p.Title),
                 Ui.T(L.T("Used whenever no app with its own profile is open.", "Dipakai selama tidak ada aplikasi berprofil yang terbuka."), fg: Theme.Muted, top: 2),
                 Ui.Buttons(change)));
 
@@ -226,10 +226,10 @@ sealed class ProfilesPage : IPage
         };
 
         var body = Ui.Stack(
-            Ui.T(L.T("This profile", "Profil ini"), 15, bold: true),
+            Ui.Heading(L.T("This profile", "Profil ini")),
             Ui.Row(L.T("Name", "Nama"), name),
             Ui.Row(L.T("Apps", "Aplikasi"), Games(p)),
-            Ui.T(L.T("Add as many as you like. Pick the game itself, not its launcher. If the mode changes when it opens, some games need to be reopened; do that within a minute.", "Boleh lebih dari satu. Pilih gamenya, bukan launchernya. Kalau modenya berganti saat game dibuka, sebagian game perlu dibuka ulang; lakukan dalam satu menit."), 12.5, Theme.Muted, top: 4));
+            Ui.T(L.T("Add as many as you like. Pick the game itself, not its launcher. If the mode changes when it opens, some games need to be reopened; do that within a minute.", "Boleh lebih dari satu. Pilih gamenya, bukan launchernya. Kalau modenya berganti saat game dibuka, sebagian game perlu dibuka ulang; lakukan dalam satu menit."), 13, Theme.Muted, top: 4));
         if (deleting)
             body.Children.Add(Ui.T(L.T($"Delete \"{p.Name}\"? This can't be undone.", $"Hapus \"{p.Name}\"? Ini tidak bisa dibatalkan."), fg: Theme.Warn, top: 10));
         body.Children.Add(deleting

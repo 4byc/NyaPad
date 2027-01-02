@@ -18,7 +18,7 @@ sealed class TouchCard
     readonly RadioButton[] layouts, gyros;
     readonly (TouchZone Zone, Border Frame, TextBlock Label, ComboBox Action)[] zones;
     readonly Grid pad = new() { MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 6) };
-    readonly TextBlock hint = Ui.T("", 12.5, Theme.Muted, top: 2);
+    readonly TextBlock hint = Ui.T("", 13, Theme.Muted, top: 2);
     readonly CheckBox slide, tap;
     readonly Slider touchSpeed = Ui.Bar(L.T("Touchpad speed", "Kecepatan touchpad"), 100, 5), gyroSpeed = Ui.Bar(L.T("Motion speed", "Kecepatan gerak"), 100, 5);
     readonly TextBlock touchText = Ui.T("", fg: Theme.Muted), gyroText = Ui.T("", fg: Theme.Muted);
@@ -38,7 +38,7 @@ sealed class TouchCard
         zones = [.. Enum.GetValues<TouchZone>().Select(z =>
         {
             var action = Ui.Pick(ZoneName(z, TouchLayout.Corners), Enum.GetValues<TouchAction>().Select(Name), i => Touch(t => With(t, z, (TouchAction)i)));
-            var label = Ui.T("", 12, Theme.Muted);
+            var label = Ui.T("", 13, Theme.Muted);
             label.Margin = new Thickness(0, 0, 0, 4);
             var frame = new Border { Child = Ui.Stack(label, action), Padding = new Thickness(12, 10, 12, 12), BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 6, 6) };
             Grid.SetColumn(frame, z is TouchZone.TopRight or TouchZone.BottomRight ? 1 : 0);
@@ -67,8 +67,8 @@ sealed class TouchCard
         gyroRow = Ui.Row(L.T("Speed", "Kecepatan"), gyroSpeed, gyroText);
 
         touchCard = Ui.Card(Ui.Stack(
-            Ui.T("Touchpad", 15, bold: true),
-            Ui.Row(L.T("Click areas", "Area klik"), Ui.Wrap(layouts)),
+            Ui.Heading("Touchpad"),
+            Ui.Row(L.T("Click areas", "Area klik"), new Choices(layouts)),
             pad,
             clickRow,
             hint,
@@ -76,10 +76,10 @@ sealed class TouchCard
             tap,
             touchRow));
         motionCard = Ui.Card(Ui.Stack(
-            Ui.T(L.T("Motion (gyro)", "Gerak (gyro)"), 15, bold: true),
-            Ui.Row(L.T("Aim mouse", "Arahkan mouse"), Ui.Wrap(gyros)),
+            Ui.Heading(L.T("Motion (gyro)", "Gerak (gyro)")),
+            Ui.Under(L.T("Aim mouse", "Arahkan mouse"), new Choices(gyros)),
             gyroRow,
-            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 12, Theme.Muted, top: 10)));
+            Ui.T(L.T("The mouse doesn't work in programs that run as administrator.", "Mouse ini tidak bekerja di program yang berjalan sebagai administrator."), 13, Theme.Muted, top: 10)));
         View = new Columns(touchCard, motionCard);
     }
 

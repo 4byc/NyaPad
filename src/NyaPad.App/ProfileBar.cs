@@ -8,7 +8,7 @@ namespace NyaPad.App;
 sealed class ProfileBar
 {
     readonly ProfileKeeper profile;
-    readonly TextBlock name = Ui.T("", 14, bold: true), about = Ui.T("", 12, Theme.Muted);
+    readonly TextBlock name = Ui.T("", 14, bold: true), about = Ui.T("", 13, Theme.Muted);
     readonly AppIcon icon = new(30);
     readonly Button home, previous, next;
     (ProfileSet, int, bool)? shown;

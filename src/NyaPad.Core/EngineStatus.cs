@@ -64,4 +64,5 @@ public sealed record EngineTiming(TimeSpan KeepAlive, TimeSpan Battery, TimeSpan
 /// <summary>One line in the list of controllers. Pad is the last one seen while Connected is false.</summary>
 /// <param name="Plays">False when the mode has no place left for this controller.</param>
 /// <param name="Pressed">A button is down right now.</param>
-public sealed record PlayerStatus(int Number, PadInfo Pad, bool Connected, bool Plays, int? Battery = null, bool Charging = false, bool Pressed = false, OutputMode Mode = OutputMode.Xbox);
+/// <param name="Input">What is pressed, a few times behind the engine: for drawings.</param>
+public sealed record PlayerStatus(int Number, PadInfo Pad, bool Connected, bool Plays, int? Battery = null, bool Charging = false, bool Pressed = false, OutputMode Mode = OutputMode.Xbox, PadState Input = default);

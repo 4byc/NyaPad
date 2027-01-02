@@ -72,10 +72,11 @@ sealed class PadView : FrameworkElement
         dc.PushTransform(new TranslateTransform((ActualWidth - W * scale) / 2, (ActualHeight - H * scale) / 2));
         dc.PushTransform(new ScaleTransform(scale, scale));
 
-        Trigger(dc, 78, "L2", state.LeftTrigger);
-        Trigger(dc, 306, "R2", state.RightTrigger);
-        Bar(dc, new Rect(78, 42, 56, 14), "L1", PadButtons.L1);
-        Bar(dc, new Rect(306, 42, 56, 14), "R1", PadButtons.R1);
+        var xbox = kind == PadKind.Xbox;
+        Trigger(dc, 78, xbox ? "LT" : "L2", state.LeftTrigger);
+        Trigger(dc, 306, xbox ? "RT" : "R2", state.RightTrigger);
+        Bar(dc, new Rect(78, 42, 56, 14), xbox ? "LB" : "L1", PadButtons.L1);
+        Bar(dc, new Rect(306, 42, 56, 14), xbox ? "RB" : "R1", PadButtons.R1);
         dc.DrawGeometry(Theme.PadBody, Line, kind == PadKind.DualSense ? Wide : Body);
 
         var glow = light == default ? Theme.PadPart : Ui.Brush(light);
@@ -105,8 +106,7 @@ sealed class PadView : FrameworkElement
             dc.DrawRoundedRectangle(Fill(PadButtons.Options), Line, new Rect(287, 76, 9, 20), 4, 4);
         }
 
-        // D-pad around (98, 122)
-        var xbox = kind == PadKind.Xbox; // there the D-pad and the left stick are the other way around
+        // D-pad around (98, 122); on an Xbox controller it and the left stick are the other way around
         if (xbox) dc.PushTransform(new MatrixTransform(0.8, 0, 0, 0.8, 160 - 98 * 0.8, 174 - 122 * 0.8));
         Arrow(dc, 0, PadButtons.Up);
         Arrow(dc, 90, PadButtons.Right);

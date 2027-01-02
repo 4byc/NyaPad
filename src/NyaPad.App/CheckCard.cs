@@ -29,13 +29,13 @@ sealed class CheckCard
             applied = true;
         }, primary: true);
         View = Ui.Card(Ui.Stack(
-            Ui.T(L.T("Controller check", "Cek controller"), 15, bold: true),
+            Ui.Heading(L.T("Controller check", "Cek controller")),
             Ui.Row(L.T("Delay", "Jeda"), delay),
             Ui.Row(L.T("Left stick", "Stik kiri"), left),
             Ui.Row(L.T("Right stick", "Stik kanan"), right),
             hint,
             Ui.Buttons(test, apply),
-            Ui.T(L.T("Delay is the time NyaPad needs after reading the controller, which it does about every 2 ms. Bluetooth or USB adds its own.", "Jeda adalah waktu yang dibutuhkan NyaPad setelah membaca controller, kira-kira tiap 2 ms. Bluetooth atau USB punya jedanya sendiri."), 12, Theme.Muted, top: 10)));
+            Ui.T(L.T("Delay is the time NyaPad needs after reading the controller, which it does about every 2 ms. Bluetooth or USB adds its own.", "Jeda adalah waktu yang dibutuhkan NyaPad setelah membaca controller, kira-kira tiap 2 ms. Bluetooth atau USB punya jedanya sendiri."), 13, Theme.Muted, top: 10)));
     }
 
     /// <summary>Shows these measurements; for the pictures.</summary>

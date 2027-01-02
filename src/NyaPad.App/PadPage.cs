@@ -27,7 +27,7 @@ sealed class PadPage : IPage
     readonly Picture<(Rgb, double)> lightPicture = Pictures.Light();
     readonly Picture<(PadButtons, bool)> faces = Pictures.Faces();
     readonly Picture<PadButtons> dpad = Pictures.Dpad();
-    readonly Picture<(short, short)> pulled = Pictures.Triggers();
+    readonly Picture<(short, short, bool)> pulled = Pictures.Triggers();
     readonly Picture<(TouchPoint, TouchPoint, TouchLayout, IReadOnlyList<Point>)> touch = Pictures.Touch();
     readonly FrameworkElement bothSticks;
     double glow = 1;
@@ -56,6 +56,13 @@ sealed class PadPage : IPage
         top.Children.Add(actions);
         top.Children.Add(head);
         about.Margin = new Thickness(48, 0, 0, 0);
+        // In a narrow window the name needs the whole line
+        top.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 560;
+            DockPanel.SetDock(actions, narrow ? Dock.Bottom : Dock.Right);
+            actions.Margin = narrow ? new Thickness(36, 4, 0, 4) : default;
+        };
         var all = Ui.Stack(top, about);
         all.Margin = new Thickness(0, 0, 0, 16);
         header = all;
@@ -149,7 +156,7 @@ sealed class PadPage : IPage
         right.Show(s.Input.RightX, s.Input.RightY, p.RightStick);
 
         triggers.Value = $"{TriggerCard.Name(p.Triggers.Left)} / {TriggerCard.Name(p.Triggers.Right)}";
-        pulled.Show((s.Input.LeftTrigger, s.Input.RightTrigger));
+        pulled.Show((s.Input.LeftTrigger, s.Input.RightTrigger, PadView.KindOf(s.Pad) == PadKind.Xbox));
 
         var extras = new List<string> { TouchCard.Name(p.Touchpad.Layout) };
         if (p.Touchpad.Mouse) extras.Add(L.T("Moves the mouse", "Menggerakkan mouse"));

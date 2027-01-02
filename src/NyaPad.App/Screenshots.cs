@@ -64,6 +64,12 @@ static class Screenshots
             window.Open(Page.Control);
             ((ControlPage)window.PageOf(Page.Control)).Open(name switch { "lain" => ControlSection.Touchpad, "lima" => ControlSection.General, _ => ControlSection.Sticks });
             Picture(window, Path.Combine(folder, $"kontrol-{name}.png"), 1124, 731);
+            Picture(window, Path.Combine(folder, $"kontrol-{name}-kecil.png"), 704, 511);
+            if (name != "lima") continue;
+            ((ControlPage)window.PageOf(Page.Control)).Open(ControlSection.Buttons);
+            Picture(window, Path.Combine(folder, "kontrol-abxy.png"), 1124, 731);
+            ((ControlPage)window.PageOf(Page.Control)).Open(ControlSection.Sticks);
+            Picture(window, Path.Combine(folder, "kontrol-ltrt.png"), 1124, 731);
         }
     }
 
@@ -91,7 +97,7 @@ static class Screenshots
     static readonly PlayerLinks Links = new((_, _) => { }, _ => { }, _ => { }, n => n == 2 ? new Rgb(255, 0, 0) : null, (_, _) => { }, Sample, _ => { });
 
     static PlayerStatus Player(int n, string name, bool bluetooth, int? battery, bool connected = true, bool plays = true, bool pressed = false, bool charging = false) =>
-        new(n, new PadInfo((uint)n, name, "A" + n, bluetooth), connected, plays, battery, charging, pressed);
+        new(n, new PadInfo((uint)n, name, "A" + n, bluetooth), connected, plays, battery, charging, pressed, Input: pressed || n == 1 ? Pressed : default);
 
     static MainWindow Make(Func<EngineStatus> status) => new(status, new()
     {

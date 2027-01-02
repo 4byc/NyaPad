@@ -38,7 +38,7 @@ static class Theme
             Accent = B("#1D5BD6"), AccentHover = B("#1849B0"), OnAccent = B("#FFFFFF"), Accent2 = B("#1D5BD6"),
             NavSelected = B("#DFE8FC"), RowHover = B("#E9EDF3"), GhostHover = B("#EDF0F4"),
             AccentSoft = B("#D3E0FB"), AccentSoftHover = B("#BFD2F8"),
-            PadBody = B("#E6EAF1"), PadPart = B("#FFFFFF"), PadLine = B("#8A919B"),
+            PadBody = B("#E6EAF1"), PadPart = B("#FFFFFF"), PadLine = B("#757C87"),
             Ok = B("#1E9A57"), Warn = B("#946200"), Bad = B("#D13A3A"), WarnSoft = B("#FCF3DC"), NyaFur = B("#FFFFFF"),
         }),
     ];
@@ -52,6 +52,7 @@ static class Theme
     public static Brush Bg => now.Bg;
     public static Brush Card => now.Card;
     public static Brush BarBg => now.BarBg;
+    public static Brush Chip => now.RowHover;
     public static Brush CardBorder => now.CardBorder;
     public static Brush Text => now.Text;
     public static Brush Muted => now.Muted;
@@ -106,6 +107,7 @@ static class Theme
         r["NavSelected"] = now.NavSelected;
         r["GhostHover"] = now.GhostHover;
         r["FocusRing"] = now.Accent2;
+        r["InputLine"] = now.PadLine;
     }
 
     // The other dark themes follow from their background and accent

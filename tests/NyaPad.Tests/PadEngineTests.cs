@@ -715,6 +715,17 @@ public sealed class PadEngineTests : IDisposable
     }
 
     [Fact]
+    public void Every_player_shows_what_is_pressed()
+    {
+        StartWithTwo();
+        source.Do(s => s.Send(2, new PadState { LeftX = 9 }));
+        source.Do(s => s.Send(1, new PadState { RightX = 7 }));
+        Wait(s => s.Players is [{ Input.RightX: 7 }, { Input.LeftX: 9 }]);
+        source.Do(s => s.Send(2, default));
+        Wait(s => s.Players is [{ Input.RightX: 7 }, { Input.LeftX: 0 }]);
+    }
+
+    [Fact]
     public void A_player_who_does_not_return_leaves_the_list()
     {
         StartWithTwo();

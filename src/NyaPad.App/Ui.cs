@@ -28,6 +28,14 @@ static class Ui
         TextWrapping = TextWrapping.Wrap,
     };
 
+    /// <summary>The name of a card.</summary>
+    public static TextBlock Heading(string text)
+    {
+        var t = T(text, 15, bold: true);
+        t.Margin = new Thickness(0, 0, 0, 5);
+        return t;
+    }
+
     public static TextBlock Title(string text)
     {
         var t = T(text, 22, bold: true);
@@ -116,11 +124,11 @@ static class Ui
     }
 
     /// <summary>A setting: its name, the control, and its value on the right.</summary>
-    public static DockPanel Row(string label, UIElement control, TextBlock? value = null)
+    public static DockPanel Row(string label, UIElement control, TextBlock? value = null, double width = 92)
     {
         var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
         var name = T(label, fg: Theme.Muted);
-        (name.Width, name.VerticalAlignment) = (92, VerticalAlignment.Center);
+        (name.Width, name.VerticalAlignment) = (width, VerticalAlignment.Center);
         row.Children.Add(name);
         if (value != null)
         {
@@ -130,6 +138,22 @@ static class Ui
         }
         row.Children.Add(control);
         return row;
+    }
+
+    /// <summary>A setting with its name above the control, for choices that need the whole width.</summary>
+    public static StackPanel Under(string label, UIElement control)
+    {
+        var name = T(label, fg: Theme.Muted, top: 5);
+        name.Margin = new Thickness(0, 5, 0, 5);
+        return Stack(name, control);
+    }
+
+    /// <summary>The name for screen readers, and the same one under the mouse.</summary>
+    public static void Call(this FrameworkElement e, string name)
+    {
+        if (AutomationProperties.GetName(e) == name) return;
+        AutomationProperties.SetName(e, name);
+        e.ToolTip = name;
     }
 
     /// <summary>A dropdown. Picking calls <paramref name="picked"/> with the place in the list.</summary>
@@ -172,14 +196,14 @@ static class Ui
     }
 
     /// <summary>A title with a way back to the page before it.</summary>
-    public static StackPanel Head(string title, Action back)
+    public static DockPanel Head(string title, Action back)
     {
         var button = Icon("\uE72B", L.T("Back", "Kembali"), back);
         button.Background = Theme.Card;
         button.Margin = new Thickness(0, 0, 12, 0);
         var text = Title(title);
-        (text.Margin, text.VerticalAlignment) = (default, VerticalAlignment.Center);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        (text.Margin, text.VerticalAlignment, text.TextWrapping, text.TextTrimming) = (default, VerticalAlignment.Center, TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
         row.Children.Add(button);
         row.Children.Add(text);
         return row;
