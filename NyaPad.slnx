@@ -3,8 +3,10 @@
     <Project Path="src/NyaPad.App/NyaPad.App.csproj" />
     <Project Path="src/NyaPad.Core/NyaPad.Core.csproj" />
     <Project Path="src/NyaPad.Devices/NyaPad.Devices.csproj" />
+    <Project Path="src/NyaPad.Linux/NyaPad.Linux.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/NyaPad.Linux.Tests/NyaPad.Linux.Tests.csproj" />
     <Project Path="tests/NyaPad.Tests/NyaPad.Tests.csproj" />
   </Folder>
 </Solution>

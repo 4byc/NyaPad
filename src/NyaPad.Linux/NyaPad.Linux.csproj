@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NyaPad.Linux</RootNamespace>
+    <AssemblyName>nyapad</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The Linux version has its own number until it does everything the Windows one does -->
+    <Version>0.1.0</Version>
+    <!-- Many distros have no ICU, and without it .NET would not even start -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Keep the builder's user name and local paths out of release files -->
+    <PathMap>$(MSBuildProjectDirectory)=/src/</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <!-- Comes along with Avalonia and reports builds to its makers; nothing here needs it -->
+    <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- NyaPad's own logic. Only these two need Windows. -->
+  <ItemGroup>
+    <Compile Include="..\NyaPad.Core\*.cs" Exclude="..\NyaPad.Core\Autostart.cs;..\NyaPad.Core\QuitRequest.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="..\..\assets\nya.txt" LogicalName="nya.txt" />
+    <InternalsVisibleTo Include="NyaPad.Linux.Tests" />
+  </ItemGroup>
+
+</Project>
