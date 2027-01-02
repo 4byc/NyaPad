@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace NyaPad.Core;
 
-public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0, bool BatteryNotice = true, bool OtherPads = false)
+public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0, bool BatteryNotice = true, bool OtherPads = false, bool CheckUpdates = false)
 {
     /// <summary>Light colors by player number, used while several play.</summary>
     public Dictionary<int, Rgb>? PlayerColors { get; init; }

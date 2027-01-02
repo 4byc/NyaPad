@@ -25,6 +25,9 @@ sealed class HomePage : IPage
     readonly TextBlock notice = Ui.T("");
     readonly Border noticeCard;
     readonly PlayerList players;
+    readonly Updates updates;
+    readonly TextBlock news = Ui.T("", bold: true);
+    readonly FrameworkElement newsCard;
     readonly FrameworkElement header;
     readonly HomeLinks links;
     readonly Func<string?> warning;
@@ -34,9 +37,9 @@ sealed class HomePage : IPage
     public FrameworkElement View { get; }
 
     /// <param name="warning">What to say about the settings file, or null.</param>
-    public HomePage(HomeLinks links, Func<string?> warning)
+    public HomePage(HomeLinks links, Func<string?> warning, Updates updates)
     {
-        (this.links, this.warning) = (links, warning);
+        (this.links, this.warning, this.updates) = (links, warning, updates);
         action = Ui.Button("", () => onAction(), primary: true);
         (action.VerticalAlignment, action.Margin) = (VerticalAlignment.Center, new Thickness(16, 0, 0, 0));
 
@@ -55,8 +58,16 @@ sealed class HomePage : IPage
 
         noticeCard = Ui.Card(notice, Theme.WarnSoft, Theme.Warn);
 
+        var line = new DockPanel();
+        var get = Ui.Button(L.T("Open download page", "Buka halaman unduhan"), () => UpdateCard.Open(updates));
+        DockPanel.SetDock(get, Dock.Right);
+        line.Children.Add(get);
+        news.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(news);
+        newsCard = Ui.Card(line);
+
         players = new PlayerList(links.Players);
-        View = Ui.Stack(header, noticeCard, players.View);
+        View = Ui.Stack(header, noticeCard, newsCard, players.View);
     }
 
     /// <summary>Opens the question about swapping, for the sample pictures.</summary>
@@ -96,6 +107,9 @@ sealed class HomePage : IPage
         if (s.Rivals.ToArray() is { Length: > 0 } rivals) notices.Add(Conflict(rivals));
         notice.Text = string.Join("\n\n", notices);
         noticeCard.Show(notices.Count > 0);
+
+        if (updates.Found is { } release) news.Text = UpdateCard.Found(release);
+        newsCard.Show(updates.Found != null);
     }
 
     public static string Conflict(params string[] programs)

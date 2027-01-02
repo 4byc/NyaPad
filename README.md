@@ -16,6 +16,7 @@ Use DualShock 4 and DualSense controllers in Windows games. NyaPad hides the rea
 - Turns off an unused Bluetooth controller to save battery (off until you choose a time in Settings), or right away with Disconnect.
 - Profiles, which switch by themselves when one of their games opens.
 - Tells you when the battery is low.
+- Can tell you when there is a new version (off at first).
 - Works with the keyboard and names everything for screen readers.
 - English, with Bahasa Indonesia in Settings.
 
@@ -31,7 +32,7 @@ Gamepads of other brands are a beta option in Settings. They get a player number
 
 ## Privacy and safety
 
-- NyaPad makes no internet connections and has no telemetry. Links open in your browser, only when you click them.
+- No telemetry. The only internet connection is the update check, which is off until you turn it on or press "Check now" in Settings. It asks github.com for the newest release and sends nothing about you; GitHub sees your IP address, as with any visit. Nothing is downloaded or installed. Links open in your browser, only when you click them.
 - It runs without admin rights. Only the two drivers need them.
 - Settings, profiles and a log stay in `%APPDATA%\NyaPad`. They hold your controllers' hardware addresses, to remember the player numbers, so look before you share these files.
 - It doesn't read or change games. Some online games may still object to virtual controllers; check the game's rules first.

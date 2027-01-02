@@ -10,15 +10,16 @@ sealed class SettingsPage : IPage
     readonly Autostart autostart;
     readonly Button startButton;
     readonly TextBlock restoreResult = Ui.T("", fg: Theme.Accent2, top: 8);
+    readonly UpdateCard updates;
     string? result;
 
     public FrameworkElement View { get; }
     public ResetCard Reset { get; }
 
     /// <param name="restore">Stops the engine, shows every controller again, and returns what to tell the user.</param>
-    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version, int idleMinutes, Action<int> setIdle, bool batteryNotice, Action<bool> setBatteryNotice, bool otherPads, Action<bool> setOtherPads)
+    public SettingsPage(Autostart autostart, Func<string> restore, Action start, Action<string> setLanguage, Action<string> setTheme, ProfileKeeper profile, string logFolder, string version, int idleMinutes, Action<int> setIdle, bool batteryNotice, Action<bool> setBatteryNotice, bool otherPads, Action<bool> setOtherPads, UpdateCard updates)
     {
-        this.autostart = autostart;
+        (this.autostart, this.updates) = (autostart, updates);
         autostartBox = new CheckBox { Content = L.T("Start with Windows", "Jalan bersama Windows"), Style = (Style)Application.Current.FindResource("Check") };
         autostartBox.Click += (_, _) => autostart.Set(autostartBox.IsChecked == true);
 
@@ -62,7 +63,7 @@ sealed class SettingsPage : IPage
             new Columns(Ui.Stack(
             Ui.Card(Ui.Stack(Ui.Heading(L.T("Theme", "Tema")), themes)),
             Ui.Card(Ui.Stack(Ui.Heading("Language / Bahasa"), languageRow)),
-            Ui.Card(Ui.Stack(Ui.Heading(L.T("Battery: turn off an unused controller", "Baterai: matikan controller yang tidak dipakai")), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle, lowBattery))), Ui.Stack(
+            Ui.Card(Ui.Stack(Ui.Heading(L.T("Battery: turn off an unused controller", "Baterai: matikan controller yang tidak dipakai")), Ui.T(L.T("Saves battery. Bluetooth only, and not while charging. Press PS to use it again.", "Hemat baterai. Hanya untuk Bluetooth, dan tidak saat dicas. Tekan PS untuk memakainya lagi."), fg: Theme.Muted, top: 2), idle, lowBattery)), updates.View), Ui.Stack(
             Ui.Card(Ui.Stack(autostartBox, Ui.T(L.T("NyaPad is ready in the icon near the clock every time the PC starts.", "NyaPad langsung siap di ikon dekat jam setiap kali PC menyala."), fg: Theme.Muted, top: 4), Spaced(others), Ui.T(L.T("Also in Xbox mode, by cable or with their own dongle. Can yours switch between PS and Xbox? PS mode usually gives more: touchpad, motion, light and battery, if it has them.", "Termasuk yang mode Xbox, lewat kabel atau dongle bawaannya. Gamepadmu bisa ganti mode PS dan Xbox? Mode PS biasanya lebih lengkap: touchpad, gerak, lampu, dan baterai, kalau memang ada."), fg: Theme.Muted, top: 4))),
             Ui.Card(Ui.Stack(
                 Ui.Heading(L.T("Controller not showing up?", "Controller tidak terlihat?")),
@@ -103,6 +104,7 @@ sealed class SettingsPage : IPage
     public void Show(EngineStatus s)
     {
         Reset.Show();
+        updates.Show();
         autostartBox.IsChecked = autostart.IsOn;
         restoreResult.Text = result ?? "";
         restoreResult.Show(result != null);

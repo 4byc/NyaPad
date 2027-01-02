@@ -28,6 +28,7 @@ partial class App : Application
     TrayIcon? tray;
     MainWindow? window;
     ProfileKeeper? profile;
+    Updates? updates;
     AppSettings settings = new();
     Action openSetup = () => { }; // of the current pages; they are built again when the language or theme changes
 
@@ -99,6 +100,7 @@ partial class App : Application
         if (store.Problem != null) log.Write(store.Problem);
         new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => profile.Flush(), Dispatcher).Start();
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
+        updates = new Updates(version, UpdateCard.Ask, log.Write);
         Action<int> openPlayer = _ => { }; // on the current pages
         var players = new PlayerLinks(engine.SetNumber, id => engine.TestRumble(id), id => engine.Disconnect(id),
             n => settings.PlayerColors?.TryGetValue(n, out var c) == true ? c : null, SetPlayerColor, profile, n => openPlayer(n));
@@ -119,12 +121,12 @@ partial class App : Application
             };
             return new()
             {
-                [Page.Home] = new HomePage(new HomeLinks(engine.Start, OpenSetup, players), () => store.Problem),
+                [Page.Home] = new HomePage(new HomeLinks(engine.Start, OpenSetup, players), () => store.Problem, updates),
                 [Page.Pad] = new PadPage(profile, new PadLinks(GoHome, OpenControl, TestRumble, id => engine.Disconnect(id))),
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice, settings.OtherPads, SetOtherPads),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice, settings.OtherPads, SetOtherPads, new UpdateCard(updates, settings.CheckUpdates, SetCheckUpdates)),
             };
 
             void TestRumble()
@@ -185,6 +187,12 @@ partial class App : Application
             if (running) engine.Start();
         }
 
+        void SetCheckUpdates(bool on)
+        {
+            settings = settings with { CheckUpdates = on };
+            settings.Save(SettingsFile);
+        }
+
         void SetBatteryNotice(bool on)
         {
             settings = settings with { BatteryNotice = on };
@@ -223,8 +231,16 @@ partial class App : Application
 
         log.Write($"NyaPad {version} opened");
         engine.Start();
+        if (settings.CheckUpdates) _ = CheckLater();
         if (!settings.SetupDone) window.Open(Page.Setup);
         if (!settings.SetupDone || !args.Contains("--tray")) ShowWindow();
+    }
+
+    // Right after the PC starts there may be no internet yet
+    async Task CheckLater()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        await updates!.Check();
     }
 
     void ShowStatus()

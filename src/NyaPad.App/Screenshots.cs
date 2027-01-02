@@ -51,6 +51,10 @@ static class Screenshots
             window.Open(Page.Profiles);
             Picture(window, Path.Combine(folder, $"tema-{theme}-profil.png"), 1124, 731);
         }
+        var news = Make(() => Samples["tiga"], update: true);
+        foreach (var (size, width, height) in new[] { ("", 1124, 731), ("-kecil", 704, 511) }) Picture(news, Path.Combine(folder, $"versi-baru{size}.png"), width, height);
+        news.Open(Page.Settings);
+        Picture(news, Path.Combine(folder, "versi-pengaturan.png"), 1124, 931);
         Theme.Use("", Application.Current.Resources);
         foreach (var (name, status) in Samples)
         {
@@ -106,14 +110,21 @@ static class Screenshots
     static PlayerStatus Player(int n, string name, bool bluetooth, int? battery, bool connected = true, bool plays = true, bool pressed = false, bool charging = false) =>
         new(n, new PadInfo((uint)n, name, "A" + n, bluetooth), connected, plays, battery, charging, pressed, Input: pressed || n == 1 ? Pressed : default);
 
-    static MainWindow Make(Func<EngineStatus> status) => new(status, new()
+    static Updates News(bool there)
     {
-        [Page.Home] = new HomePage(new HomeLinks(() => { }, () => { }, Links), () => null),
+        var u = new Updates("1.0.0", () => Task.FromResult("""{"tag_name":"v9.9.9","html_url":"https://github.com/4byc/NyaPad/releases/tag/v9.9.9"}"""));
+        if (there) u.Check().GetAwaiter().GetResult();
+        return u;
+    }
+
+    static MainWindow Make(Func<EngineStatus> status, bool update = false) => new(status, new()
+    {
+        [Page.Home] = new HomePage(new HomeLinks(() => { }, () => { }, Links), () => null, News(update)),
         [Page.Pad] = new PadPage(Sample, new PadLinks(() => { }, _ => { }, () => { }, _ => { })),
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }, _ => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }, false, _ => { }),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }, false, _ => { }, new UpdateCard(News(update), false, _ => { })),
     }, Sample, () => { }, () => { });
 
     static void Pages(string folder)
