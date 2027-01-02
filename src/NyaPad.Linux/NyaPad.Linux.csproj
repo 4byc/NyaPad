@@ -30,6 +30,9 @@
   <ItemGroup>
     <Compile Include="..\NyaPad.Core\*.cs" Exclude="..\NyaPad.Core\Autostart.cs;..\NyaPad.Core\QuitRequest.cs" LinkBase="Shared" />
     <EmbeddedResource Include="..\..\assets\nya.txt" LogicalName="nya.txt" />
+    <EmbeddedResource Include="..\..\assets\nyapad.png" LogicalName="nyapad.png" />
+    <EmbeddedResource Include="licenses.txt" LogicalName="licenses.txt" />
+    <EmbeddedResource Include="licenses-full.txt" LogicalName="licenses-full.txt" />
     <InternalsVisibleTo Include="NyaPad.Linux.Tests" />
   </ItemGroup>
 

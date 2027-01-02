@@ -21,7 +21,7 @@ static class Permission
     public static string GiveScript => $"printf %s '{Rule.ReplaceLineEndings("\n")}' > {File} && chmod 644 {File} && (modprobe uinput || true) && {Apply}";
     public static string TakeScript => $"rm -f {File} && {Apply}";
 
-    public static bool Given => Native.CanUse(Device);
+    public static bool Given => OperatingSystem.IsLinux() && Native.CanUse(Device); // the tests also run on Windows
     public static bool Installed => System.IO.File.Exists(File);
 
     public static Task<(bool Done, string Error)> Give() => AsAdmin(GiveScript);

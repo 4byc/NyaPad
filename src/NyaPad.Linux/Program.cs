@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Reflection;
+using Avalonia;
 using NyaPad.Core;
 using NyaPad.Linux.Devices;
 
@@ -12,12 +12,56 @@ static class Program
     /// <summary>~/.config/NyaPad, like the Windows version's folder.</summary>
     public static string Data { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "NyaPad");
 
+    public static string LogFile { get; } = Path.Combine(Data, "nyapad.log");
+    public static AppLog Log { get; } = new(LogFile);
+
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Contains("--version")) { Console.WriteLine($"NyaPad {Version}"); return 0; }
+        if (args.Contains("--licenses")) { Console.Write(Resource("licenses-full.txt")); return 0; }
+        Motion.Allowed = !args.Contains("--still");
+        if (args.Length > 0 && !args.Contains("--text") && Motion.Allowed)
+        {
+            Console.WriteLine("nyapad            open the window\nnyapad --still    open it without moving parts, for slow PCs\nnyapad --text     run without a window and print what happens\nnyapad --licenses every license in full\nnyapad --version");
+            return args[0] is "-h" or "--help" ? 0 : 2;
+        }
+        // Two at the same time would fight over the controller
+        using var only = TakeTurn();
+        if (only == null)
+        {
+            Console.Error.WriteLine("NyaPad is already running.");
+            return 1;
+        }
         if (args.Contains("--text")) return Text();
-        return 0;
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Crash: {e.ExceptionObject}");
+        Log.Write($"NyaPad {Version} for Linux started, {Environment.OSVersion.Version}");
+        try { return BuildAvaloniaApp().StartWithClassicDesktopLifetime([]); }
+        catch (Exception e)
+        {
+            Log.Write($"Window: {e}");
+            Console.Error.WriteLine($"The window can't be opened: {e.Message}\nTry: nyapad --text");
+            return 1;
+        }
+    }
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
+
+    public static string Resource(string name)
+    {
+        using var s = typeof(Program).Assembly.GetManifestResourceStream(name)!;
+        return new StreamReader(s).ReadToEnd();
+    }
+
+    static FileStream? TakeTurn()
+    {
+        try
+        {
+            Directory.CreateDirectory(Data);
+            return new FileStream(Path.Combine(Data, "running"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException) { return null; }
     }
 
     /// <summary>Runs without a window, e.g. to find out what goes wrong on a PC.</summary>
