@@ -87,7 +87,7 @@ sealed class PlayerList
 
             settings = Ui.Icon("\uE713", L.T($"Settings for P{Number}", $"Pengaturan P{Number}"), () => links.Configure(Number));
             choices = [.. Number == 1 ? (int?[])[] : [null], .. links.Profiles.Set.Items.Select(i => (int?)i.Id)];
-            profile = Ui.Pick(L.T($"Profile of P{Number}", $"Profil P{Number}"), choices.Select(c => c is { } id ? links.Profiles.Set.Find(id)!.Title : L.T("Same as P1", "Sama dengan P1")), i =>
+            profile = Ui.Pick(L.T($"Profile of P{Number}", $"Profil P{Number}"), choices.Select(c => c is { } id ? links.Profiles.Set.Find(id)!.Title : L.T("Same as P1", "Ikut P1")), i =>
             {
                 if (!filling) links.Profiles.Assign(Number, choices[i]);
             });
@@ -105,7 +105,11 @@ sealed class PlayerList
             text.VerticalAlignment = VerticalAlignment.Center;
             line.Children.Add(text);
             // In a narrow window the name would have no room next to them
-            void Place(double width) => DockPanel.SetDock(actions, width < 560 ? Dock.Bottom : Dock.Right);
+            void Place(double width)
+            {
+                DockPanel.SetDock(actions, width < 560 ? Dock.Bottom : Dock.Right);
+                profile.Width = width < 560 ? 106 : 138;
+            }
             Place(0);
             line.SizeChanged += (_, e) => Place(e.NewSize.Width);
             body = new Border { Child = line, Padding = new Thickness(8, 5, 4, 5), CornerRadius = new CornerRadius(12) };
