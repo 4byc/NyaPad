@@ -86,13 +86,14 @@ sealed class PlayerList
             number.SelectedIndex = Array.IndexOf(numbers, Number);
             (number.MinWidth, number.Width, number.VerticalAlignment, number.HorizontalAlignment) = (0, 72, VerticalAlignment.Center, HorizontalAlignment.Left);
             number.IsEnabled = numbers.Length > 1;
-            number.ToolTip = L.T("Choose another number to swap with that player.", "Pilih nomor lain untuk bertukar dengan pemain itu.");
+            number.ToolTip = number.IsEnabled ? L.T("Choose another number to swap with that player.", "Pilih nomor lain untuk bertukar dengan pemain itu.") : L.T("With two or more controllers you can swap their numbers here.", "Kalau ada dua controller atau lebih, nomornya bisa ditukar di sini.");
+            ToolTipService.SetShowOnDisabled(number, true);
 
             color = Ui.Icon("", L.T("Light color", "Warna lampu"), () => links.SetColor(Number, Next(links.Color(Number))));
             color.Content = dot;
             shake = Ui.Icon("\uE877", "", () => links.Shake(Pad));
             off = Ui.Icon("\uE7E8", "", () => links.Disconnect(Pad));
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Background = System.Windows.Media.Brushes.Transparent };
             foreach (var b in (Button[])[color, shake, off])
             {
                 (b.Background, b.Margin) = (Theme.Chip, new Thickness(6, 0, 0, 0));
@@ -102,8 +103,15 @@ sealed class PlayerList
             more.Margin = new Thickness(12, 0, 0, 0);
             (name.TextWrapping, name.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
 
-            body = Motion.Press(new Button { Content = large ? Large(actions, more, numbers.Length) : Line(actions, more), Style = (Style)Application.Current.FindResource("Tile"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 12) }, hover: 1.01);
+            // The controls lie on top of the card and not inside its button, so using one of them never presses the card
+            var content = large ? Large(actions, more, numbers.Length) : Line(actions, more);
+            content.Margin = new Thickness(21, 17, 21, 17);
+            foreach (var e in (UIElement[])[drawing, name, about, battery, chips, more]) e.IsHitTestVisible = false; // a click here is for the card
+            var card = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            body = Motion.Press(new Button { Style = (Style)Application.Current.FindResource("Tile") }, hover: 1.01, whole: card);
             body.Click += (_, _) => links.Open(Number);
+            card.Children.Add(body);
+            card.Children.Add(content);
 
             // The branch: down from the title, and across to this controller
             var all = new Grid();
@@ -114,9 +122,9 @@ sealed class PlayerList
             var down = new Border { Width = 2, Background = Theme.CardBorder, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
             if (!last) Grid.SetRowSpan(down, 2);
             var across = new Border { Height = 2, Background = Theme.CardBorder, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 4, 0) };
-            Grid.SetColumn(body, 1);
-            Grid.SetRowSpan(body, 2);
-            foreach (var e in (UIElement[])[down, across, body]) all.Children.Add(e);
+            Grid.SetColumn(card, 1);
+            Grid.SetRowSpan(card, 2);
+            foreach (var e in (UIElement[])[down, across, card]) all.Children.Add(e);
             View = all;
         }
 

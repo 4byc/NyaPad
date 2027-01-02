@@ -73,15 +73,17 @@ static class Motion
     public static void Bump(UIElement e) => Size(e, 1.1, 90, then: 1);
 
     /// <summary>Gives way while it is pressed and springs back. May also grow under the mouse.</summary>
-    public static T Press<T>(T e, double hover = 1) where T : FrameworkElement
+    /// <param name="whole">What moves, when that is more than what is pressed.</param>
+    public static T Press<T>(T e, double hover = 1, UIElement? whole = null) where T : FrameworkElement
     {
+        var moves = whole ?? e;
         double Rest() => e.IsMouseOver ? hover : 1;
-        e.PreviewMouseLeftButtonDown += (_, _) => Size(e, 0.94, 90);
-        e.PreviewMouseLeftButtonUp += (_, _) => Size(e, Rest(), 320);
-        if (hover != 1) e.MouseEnter += (_, _) => Size(e, hover, 260);
+        e.PreviewMouseLeftButtonDown += (_, _) => Size(moves, 0.94, 90);
+        e.PreviewMouseLeftButtonUp += (_, _) => Size(moves, Rest(), 320);
+        if (hover != 1) e.MouseEnter += (_, _) => Size(moves, hover, 260);
         e.MouseLeave += (_, a) =>
         {
-            if (hover != 1 || a.LeftButton == MouseButtonState.Pressed) Size(e, 1, 260);
+            if (hover != 1 || a.LeftButton == MouseButtonState.Pressed) Size(moves, 1, 260);
         };
         return e;
     }
