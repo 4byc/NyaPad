@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace NyaPad.Core;
 
-public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0)
+public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = false, string Language = "en", string Theme = "Midnight", int IdleMinutes = 0, bool BatteryNotice = true)
 {
     /// <summary>After how many unused minutes a Bluetooth controller may be switched off; 0 is never.</summary>
     public static readonly IReadOnlyList<int> IdleChoices = [0, 5, 10, 15, 30];

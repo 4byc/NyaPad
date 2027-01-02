@@ -76,6 +76,8 @@ public sealed class PadEngineTests : IDisposable
         Assert.Null(engine.Status.Battery);
         source.Battery = 80;
         Wait(s => s.Battery == 80);
+        source.Charging = true;
+        Wait(s => s.Charging);
     }
 
     [Fact]

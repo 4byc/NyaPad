@@ -33,6 +33,7 @@ public sealed record EngineStatus(
     TimeSpan? IdleLeft = null)
 {
     public IReadOnlyList<string> Conflicts { get; init; } = [];
+    public bool Charging { get; init; }
 
     /// <summary>The conflicts worth a warning all the time.</summary>
     public IEnumerable<string> Rivals => Conflicts.Where(c => c != ConflictCheck.Steam);

@@ -241,6 +241,7 @@ public sealed class PadEngine(
             {
                 Pad = active,
                 Battery = active == null ? null : source.BatteryPercent(active.Id),
+                Charging = charging,
                 WaitingForReturn = active == null && session.HasVirtualPad,
                 Input = default,
                 DelayMs = delay.AverageMs,
@@ -386,7 +387,7 @@ public sealed class PadEngine(
                 if (session.ActiveId is { } id)
                 {
                     charging = source.IsCharging(id);
-                    status = status with { Battery = source.BatteryPercent(id) };
+                    status = status with { Battery = source.BatteryPercent(id), Charging = charging };
                 }
             }
 

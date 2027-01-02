@@ -10,7 +10,8 @@ Use a DualShock 4 or DualSense in Windows games. NyaPad hides the real controlle
 - Buttons, sticks and triggers can be changed, with a check for stick drift.
 - Light color, rumble, gyro, and the touchpad as a mouse.
 - Turns off an unused Bluetooth controller to save battery (off until you choose a time in Settings), or right away with Disconnect.
-- Profiles, which can switch by themselves per program.
+- Profiles, which switch by themselves when one of their games opens.
+- Tells you when the battery is low.
 - English, with Bahasa Indonesia in Settings.
 
 ## Install

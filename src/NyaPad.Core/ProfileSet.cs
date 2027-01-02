@@ -2,9 +2,24 @@ using System.Text.Json.Serialization;
 
 namespace NyaPad.Core;
 
-/// <summary>A named profile, and the program that switches to it. Game is a process name, so without ".exe"; File is where it was last seen, only for its icon.</summary>
+/// <summary>A program that switches to a profile. Name is a process name, so without ".exe"; File is where it was last seen, only for its icon.</summary>
+public sealed record GameLink(string Name, string? File = null);
+
+/// <summary>A named profile, and the programs that switch to it. Game and File are the first one and More the others, so that older versions can read the file too.</summary>
 public sealed record ProfileEntry(int Id, string Name, string? Game, Profile Profile, string? File = null)
 {
+    public IReadOnlyList<GameLink> More { get; init; } = [];
+
+    [JsonIgnore] public IEnumerable<GameLink> Games => Game == null ? More ?? [] : [new GameLink(Game, File), .. More ?? []];
+
+    public bool Has(string game) => Games.Any(g => string.Equals(g.Name, game, StringComparison.OrdinalIgnoreCase));
+
+    public ProfileEntry With(IEnumerable<GameLink> games)
+    {
+        var all = games.ToList();
+        return this with { Game = all.FirstOrDefault()?.Name, File = all.FirstOrDefault()?.File, More = all.Count > 1 ? all[1..] : [] };
+    }
+
     public const int DefaultId = 0;
 
     [JsonIgnore] public bool IsDefault => Id == DefaultId;
@@ -29,10 +44,9 @@ public sealed record ProfileSet(int Selected, IReadOnlyList<ProfileEntry> Items)
         var games = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         set = set with
         {
-            Items = [.. set.Items, .. items.Where(i => !i.IsDefault).Select(i => i with
+            Items = [.. set.Items, .. items.Where(i => !i.IsDefault).Select(i => i.With(i.Games.Where(g => !string.IsNullOrWhiteSpace(g?.Name) && games.Add(g.Name))) with
             {
                 Name = string.IsNullOrWhiteSpace(i.Name) ? $"Profile {i.Id}" : i.Name,
-                Game = !string.IsNullOrWhiteSpace(i.Game) && games.Add(i.Game) ? i.Game : null,
                 Profile = (i.Profile ?? Profile.Default).Checked(),
             })],
         };

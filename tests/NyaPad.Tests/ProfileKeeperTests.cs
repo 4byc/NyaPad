@@ -188,18 +188,18 @@ public sealed class ProfileKeeperTests : IDisposable
     public void Game_belongs_to_one_profile()
     {
         LoadGames();
-        keeper.SetGame(2, "TEKKENGAME");
-        Assert.Equal([null, null, "TEKKENGAME"], keeper.Set.Items.Select(i => i.Game));
+        keeper.AddGame(2, "TEKKENGAME");
+        Assert.Equal(["", "", "sekiro TEKKENGAME"], keeper.Set.Items.Select(i => string.Join(" ", i.Games.Select(g => g.Name))));
     }
 
     [Fact]
     public void Game_given_while_it_runs_switches_at_once()
     {
         LoadGames();
-        keeper.SetGame(1, "other");
+        keeper.AddGame(1, "other");
         keeper.Follow(["other"]);
         Assert.Equal(1, keeper.Active.Id);
-        keeper.SetGame(1, null);
+        keeper.RemoveGame(1, "other");
         keeper.Follow(["other"]);
         Assert.Equal(0, keeper.Active.Id);
     }
@@ -221,7 +221,7 @@ public sealed class ProfileKeeperTests : IDisposable
         var before = keeper.Set;
         keeper.Delete(0);
         keeper.Rename(0, "x");
-        keeper.SetGame(0, "x");
+        keeper.AddGame(0, "x");
         Assert.Same(before, keeper.Set);
     }
 
@@ -342,7 +342,7 @@ public sealed class ProfileKeeperTests : IDisposable
     {
         LoadGames();
         keeper.Follow(["TekkenGame"]);
-        keeper.SetGame(1, null);
+        keeper.RemoveGame(1, "TekkenGame");
         Assert.True(keeper.Following);
         keeper.Follow(["TekkenGame"]);
         Assert.False(keeper.Following);
@@ -412,16 +412,6 @@ public sealed class ProfileKeeperTests : IDisposable
     }
 
     [Fact]
-    public void Another_game_forgets_the_old_file()
-    {
-        LoadGames();
-        keeper.SetGame(1, "TekkenGame", @"D:\t.exe");
-        Assert.NotNull(keeper.Set.Find(1)!.File);
-        keeper.SetGame(1, "other");
-        Assert.Null(keeper.Set.Find(1)!.File);
-    }
-
-    [Fact]
     public void Live_shows_which_apps_are_open()
     {
         LoadGames();
@@ -429,5 +419,99 @@ public sealed class ProfileKeeperTests : IDisposable
         Assert.Equal((false, true), (keeper.IsLive(1), keeper.IsLive(2)));
         keeper.Follow([]);
         Assert.False(keeper.IsLive(2));
+    }
+
+    string Games(int id) => string.Join(" ", keeper.Set.Find(id)!.Games.Select(g => g.Name));
+
+    [Fact]
+    public void One_profile_can_have_many_games()
+    {
+        LoadGames();
+        keeper.AddGame(1, "ff7rebirth_", @"D:\ff7.exe");
+        keeper.AddGame(1, "eldenring");
+        keeper.Flush();
+        keeper.Load();
+        Assert.Equal("TekkenGame ff7rebirth_ eldenring", Games(1));
+        Assert.Equal(@"D:\ff7.exe", keeper.Set.Find(1)!.Games.ElementAt(1).File);
+        foreach (var game in (string[])["TekkenGame", "FF7Rebirth_", "eldenring"])
+        {
+            keeper.Follow([game]);
+            Assert.Equal(1, keeper.Active.Id);
+            keeper.Follow([]);
+            Assert.Equal(0, keeper.Active.Id);
+        }
+    }
+
+    [Fact]
+    public void Adding_a_game_again_only_updates_its_file()
+    {
+        LoadGames();
+        keeper.AddGame(1, "tekkengame", @"D:\t.exe");
+        Assert.Equal(new GameLink("TekkenGame", @"D:\t.exe"), Assert.Single(keeper.Set.Find(1)!.Games));
+        var before = keeper.Set;
+        keeper.AddGame(1, "TekkenGame");
+        keeper.AddGame(1, "TekkenGame", @"D:\t.exe");
+        Assert.Same(before, keeper.Set);
+    }
+
+    [Fact]
+    public void Removing_one_game_keeps_the_others()
+    {
+        LoadGames();
+        keeper.AddGame(1, "b");
+        keeper.AddGame(1, "c");
+        keeper.RemoveGame(1, "TekkenGame");
+        Assert.Equal("b c", Games(1));
+        keeper.RemoveGame(1, "C");
+        Assert.Equal("b", Games(1));
+    }
+
+    [Fact]
+    public void Newest_game_counts_even_if_its_profile_was_already_open()
+    {
+        LoadGames();
+        keeper.AddGame(1, "ff7");
+        keeper.Follow(["TekkenGame"]);
+        keeper.Follow(["TekkenGame", "sekiro"]);
+        Assert.Equal(2, keeper.Active.Id);
+        keeper.Follow(["TekkenGame", "sekiro", "ff7"]);
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow(["TekkenGame", "sekiro"]); // one game of this profile is still open
+        Assert.Equal(1, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Removing_the_open_game_lets_go_at_once_although_others_remain()
+    {
+        PlayStationForTekken();
+        keeper.AddGame(1, "ff7");
+        keeper.Follow(["TekkenGame"], At(0));
+        keeper.RemoveGame(1, "TekkenGame");
+        keeper.Follow(["TekkenGame"], At(2));
+        Assert.Equal(0, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Another_game_of_the_same_profile_keeps_it_during_the_wait()
+    {
+        PlayStationForTekken();
+        keeper.AddGame(1, "ff7");
+        keeper.Follow(["TekkenGame"], At(0));
+        keeper.Follow([], At(10));
+        keeper.Follow(["ff7"], At(20));
+        keeper.Follow(["ff7"], At(200));
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow([], At(210));
+        Assert.Equal(1, keeper.Active.Id);
+        keeper.Follow([], At(271));
+        Assert.Equal(0, keeper.Active.Id);
+    }
+
+    [Fact]
+    public void Games_edited_by_hand_are_cleaned()
+    {
+        File.WriteAllText(FilePath, """{"Selected":0,"Items":[{"Id":0,"Profile":{}},{"Id":1,"Name":"a","Game":"x","More":[{"Name":"X"},null,{"Name":" "},{"Name":"y"}]},{"Id":2,"Name":"b","Game":"Y","More":[{"Name":"z"}]},{"Id":3,"Name":"c","Game":null,"More":null}]}""");
+        keeper.Load();
+        Assert.Equal(["", "x y", "z", ""], keeper.Set.Items.Select(i => Games(i.Id)));
     }
 }

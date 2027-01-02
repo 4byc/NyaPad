@@ -22,7 +22,8 @@ sealed class TouchCard
     readonly CheckBox slide, tap;
     readonly Slider touchSpeed = Ui.Bar(L.T("Touchpad speed", "Kecepatan touchpad"), 100, 5), gyroSpeed = Ui.Bar(L.T("Motion speed", "Kecepatan gerak"), 100, 5);
     readonly TextBlock touchText = Ui.T("", fg: Theme.Muted), gyroText = Ui.T("", fg: Theme.Muted);
-    readonly DockPanel touchRow, gyroRow;
+    readonly ComboBox click;
+    readonly DockPanel touchRow, gyroRow, clickRow;
     TouchpadSettings shown = new();
 
     public FrameworkElement View { get; }
@@ -50,6 +51,10 @@ sealed class TouchCard
             pad.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
+        click = Ui.Pick(L.T("Click acts as", "Klik menjadi"), [.. ButtonMap.Inputs.Select(ControlPage.Name), L.T("Off", "Mati")],
+            i => set(p => p with { Buttons = p.Buttons.With(PadInput.Touchpad, i < ButtonMap.Inputs.Length ? (PadInput)i : null) }));
+        (click.Width, click.HorizontalAlignment) = (170, HorizontalAlignment.Left);
+        clickRow = Ui.Row(L.T("Click acts as", "Klik menjadi"), click);
         slide = Ui.Check(L.T("Use as a laptop touchpad", "Pakai seperti touchpad laptop"), on => Touch(t => t with { Mouse = on }));
         tap = Ui.Check(L.T("Tap to click", "Tap untuk klik"), on => Touch(t => t with { Tap = on }));
         slide.Margin = new Thickness(0, 10, 0, 4);
@@ -64,6 +69,7 @@ sealed class TouchCard
             Ui.T("Touchpad", 15, bold: true),
             Ui.Row(L.T("Click areas", "Area klik"), Ui.Wrap(layouts)),
             pad,
+            clickRow,
             hint,
             slide,
             tap,
@@ -88,6 +94,8 @@ sealed class TouchCard
         foreach (var (button, l) in layouts.Zip(Layouts)) button.IsChecked = l.Layout == t.Layout;
         foreach (var (button, g) in gyros.Zip(Gyros)) button.IsChecked = g.Mode == p.Gyro.Mode;
         pad.Show(t.Layout != TouchLayout.Whole);
+        clickRow.Show(t is { Layout: TouchLayout.Whole, Mouse: false });
+        click.SelectedIndex = p.Buttons[PadInput.Touchpad] is { } to ? (int)to : ButtonMap.Inputs.Length;
         foreach (var z in zones)
         {
             z.Frame.Show(t.Layout == TouchLayout.Corners || z.Zone is TouchZone.TopLeft or TouchZone.TopRight);
@@ -96,7 +104,7 @@ sealed class TouchCard
         }
         hint.Text = t.Layout != TouchLayout.Whole ? L.T("Click or tap an area.", "Klik atau tap salah satu area.")
             : t.Mouse ? L.T("Two fingers: scroll, or swipe sideways for back and forward. Click with two: right click.", "Dua jari: scroll, atau geser ke samping untuk kembali/maju. Klik dua jari: klik kanan.") + (t.Tap ? L.T(" To drag: tap, then touch again and slide.", " Untuk drag: tap, lalu sentuh lagi dan geser.") : "")
-            : L.T("A click is one button, set under Buttons.", "Klik menjadi satu tombol, diatur di bagian Tombol.");
+            : L.T("SHARE opens the map in many PC games, like the touchpad does on PlayStation.", "SHARE membuka peta di banyak game PC, seperti touchpad di PlayStation.");
         (slide.IsChecked, tap.IsChecked) = (t.Mouse, t.Tap);
         tap.Show(t.Mouse || t.Layout != TouchLayout.Whole);
         touchRow.Show(t.Mouse);

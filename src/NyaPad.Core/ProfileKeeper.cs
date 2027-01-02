@@ -7,7 +7,8 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     static readonly TimeSpan ReopenTime = TimeSpan.FromSeconds(60);
 
     int? followed; // the profile whose game is running
-    readonly List<int> open = []; // profiles whose app is open, the newest last
+    string? followedGame; // and that game
+    readonly List<(int Id, string Game)> open = []; // open apps that have a profile, the newest last
     TimeSpan? closedAt; // when that game closed, while its profile waits for it to be opened again
 
     public ProfileSet Set { get; private set; } = ProfileSet.From(Profile.Default);
@@ -55,18 +56,18 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     /// <param name="game">Process name.</param>
     public void Pick(string game, string name, string? file)
     {
-        if (Set.Items.FirstOrDefault(i => Same(i.Game, game)) is { } known)
+        if (Set.Items.FirstOrDefault(i => i.Has(game)) is { } known)
         {
-            if (file != null) Update(known.Id, i => i with { File = file });
+            AddGame(known.Id, game, file);
             Select(known.Id);
             return;
         }
         Add(name, Set.Items[0].Profile);
-        SetGame(Active.Id, game, file);
+        AddGame(Active.Id, game, file);
     }
 
     /// <summary>Whether the app of this profile is open, as of the last <see cref="Follow"/>.</summary>
-    public bool IsLive(int id) => open.Contains(id);
+    public bool IsLive(int id) => open.Exists(o => o.Id == id);
 
     public void Rename(int id, string name)
     {
@@ -74,13 +75,22 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
         if (name != "") Update(id, i => i with { Name = name });
     }
 
-    /// <param name="game">Process name, or null for none. Another profile that had it loses it.</param>
-    public void SetGame(int id, string? game, string? file = null)
+    /// <summary>Another profile that had this game loses it. A game that is already here only gets its file.</summary>
+    /// <param name="game">Process name.</param>
+    public void AddGame(int id, string game, string? file = null)
     {
-        if (id == ProfileEntry.DefaultId) return;
-        if (game != null && Set.Items.FirstOrDefault(i => i.Id != id && Same(i.Game, game)) is { } other) Update(other.Id, i => i with { Game = null, File = null });
-        Update(id, i => i with { Game = game, File = file ?? (Same(i.Game, game ?? "") ? i.File : null) });
+        if (id == ProfileEntry.DefaultId || Set.Find(id) is not { } p) return;
+        if (p.Has(game))
+        {
+            if (file != null && p.Games.First(g => Same(g.Name, game)).File != file)
+                Update(id, i => i.With(i.Games.Select(g => Same(g.Name, game) ? g with { File = file } : g)));
+            return;
+        }
+        if (Set.Items.FirstOrDefault(i => i.Has(game)) is { } other) RemoveGame(other.Id, game);
+        Update(id, i => i.With(i.Games.Append(new GameLink(game, file))));
     }
+
+    public void RemoveGame(int id, string game) => Update(id, i => i.Has(game) ? i.With(i.Games.Where(g => !Same(g.Name, game))) : i);
 
     public void Delete(int id)
     {
@@ -100,20 +110,21 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
     public void Follow(IEnumerable<string> running, TimeSpan now = default)
     {
         var names = running.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var ids = Set.Items.Where(i => i.Game != null && names.Contains(i.Game)).Select(i => i.Id).ToList();
-        var opened = ids.Except(open).ToList();
-        open.RemoveAll(id => !ids.Contains(id));
+        var live = Set.Items.SelectMany(i => i.Games.Where(g => names.Contains(g.Name)).Select(g => (i.Id, Game: g.Name))).ToList();
+        var opened = live.Except(open).ToList();
+        open.RemoveAll(o => !live.Contains(o));
         open.AddRange(opened);
 
         if (opened.Count == 0 && followed == null) return;
-        if (opened.Count == 0 && ids.Contains(followed!.Value))
+        if (opened.Count == 0 && IsLive(followed!.Value))
         {
+            followedGame = open.FindLast(o => o.Id == followed).Game;
             closedAt = null;
             return;
         }
-        int? next = open.Count > 0 ? open[^1] : null;
+        int? next = open.Count > 0 ? open[^1].Id : null;
         var target = next ?? (Set.Selected == followed ? ProfileEntry.DefaultId : Set.Selected);
-        if (opened.Count == 0 && Active.Id == followed && Active.Game != null && Set.Find(target)!.Profile.Output != Current.Output)
+        if (opened.Count == 0 && Active.Id == followed && Active.Has(followedGame ?? "") && Set.Find(target)!.Profile.Output != Current.Output)
         {
             closedAt ??= now;
             if (now - closedAt < ReopenTime) return;
@@ -121,10 +132,10 @@ public sealed class ProfileKeeper(ProfileSetStore store, Action<Profile> apply, 
         closedAt = null;
         // A game's profile chosen by hand, for example to edit it, is not one to return to
         if (followed != null && Set.Selected == followed) Edit(Set with { Selected = ProfileEntry.DefaultId });
-        followed = next;
+        (followed, followedGame) = (next, next == null ? null : open[^1].Game);
         if (Active.Id == target) return;
         Activate(target);
-        log($"Profile: {target}{(next == null ? "" : $" for {Active.Game}")}");
+        log($"Profile: {target}{(next == null ? "" : $" for {followedGame}")}");
     }
 
     static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

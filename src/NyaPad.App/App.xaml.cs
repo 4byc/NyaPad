@@ -20,6 +20,8 @@ partial class App : Application
 
     readonly AppLog log = new(Path.Combine(Data, "nyapad.log"));
     readonly EngineAlert alert = new();
+    readonly BatteryAlert batteryAlert = new();
+    readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     SingleInstance? single;
     IDisposable? quitting;
     PadEngine? engine;
@@ -106,7 +108,7 @@ partial class App : Application
                 [Page.Profiles] = new ProfilesPage(profile, GoHome, () => Task.Run(Programs.Open)),
                 [Page.Control] = control,
                 [Page.Setup] = setup,
-                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle),
+                [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), Exe), Restore, engine.Start, SetLanguage, SetTheme, profile, Data, version, settings.IdleMinutes, SetIdle, settings.BatteryNotice, SetBatteryNotice),
             };
 
             void GoHome() => window!.Open(Page.Home);
@@ -141,6 +143,12 @@ partial class App : Application
             settings.Save(SettingsFile);
         }
 
+        void SetBatteryNotice(bool on)
+        {
+            settings = settings with { BatteryNotice = on };
+            settings.Save(SettingsFile);
+        }
+
         void SetTheme(string name)
         {
             if (name == Theme.Name) return;
@@ -162,10 +170,9 @@ partial class App : Application
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus(), Dispatcher).Start();
 
         var looking = false;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, async (_, _) =>
         {
-            if (looking || !profile.Following && profile.Set.Items.All(i => i.Game == null)) return;
+            if (looking || !profile.Following && profile.Set.Items.All(i => !i.Games.Any())) return;
             looking = true;
             try { profile.Follow(await Task.Run(() => ProcessNames().ToArray()), clock.Elapsed); }
             catch (InvalidOperationException) { } // a program closed while it was being read; the next look is soon
@@ -183,6 +190,11 @@ partial class App : Application
         var status = engine!.Status;
         tray!.Show(status);
         if (alert.Next(status) is { } text && !window!.IsActive) tray.Say(text);
+        if (batteryAlert.Next(status, clock.Elapsed) is { } low && settings.BatteryNotice)
+        {
+            log.Write($"Battery notice at {status.Battery}%");
+            tray.Say(low);
+        }
     }
 
     void FinishSetup(bool goHome)

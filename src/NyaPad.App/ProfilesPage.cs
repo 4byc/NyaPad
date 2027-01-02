@@ -23,7 +23,7 @@ sealed class ProfilesPage : IPage
     readonly ContentControl editor = new() { Focusable = false };
     readonly List<Card> cards = [];
     (ProfileSet Set, int Active, string Live)? shown;
-    (int Active, string? Game)? edited;
+    (int Active, string Games)? edited;
     bool deleting;
 
     public FrameworkElement View { get; }
@@ -66,10 +66,12 @@ sealed class ProfilesPage : IPage
             apps = await programs();
             // So that the icon is there while the app is closed too
             foreach (var a in apps)
-                if (a.File != null && profile.Set.Items.FirstOrDefault(i => a.Is(i.Game)) is { } p && p.File != a.File) profile.SetGame(p.Id, p.Game, a.File);
+                if (a.File != null && Owner(a) is { } p) profile.AddGame(p.Id, a.Name, a.File);
         }
         finally { (looking, nextLook) = (false, clock.Elapsed + TimeSpan.FromSeconds(2)); }
     }
+
+    ProfileEntry? Owner(RunningProgram a) => profile.Set.Items.FirstOrDefault(i => i.Has(a.Name));
 
     void ShowApps()
     {
@@ -85,7 +87,7 @@ sealed class ProfilesPage : IPage
                 appStrip.Children.Add(tile.View);
             }
         }
-        foreach (var (tile, a) in tiles.Zip(apps)) tile.Show(a, profile.Set.Items.FirstOrDefault(i => a.Is(i.Game)), profile.Active.Id);
+        foreach (var (tile, a) in tiles.Zip(apps)) tile.Show(a, Owner(a), profile.Active.Id);
         nothingOpen.Show(apps.Count == 0);
     }
 
@@ -110,13 +112,13 @@ sealed class ProfilesPage : IPage
         // Existing cards and the editor stay: replacing them would lose a click or the focus that is on them
         if (!cards.Select(c => c.Id).SequenceEqual(profile.Set.Items.Select(i => i.Id))) MakeCards();
         foreach (var (card, p) in cards.Zip(profile.Set.Items)) card.Show(p, p.Id == now.Id, profile.IsLive(p.Id));
-        var editing = (now.Id, profile.Active.Game);
+        var editing = (now.Id, string.Join("|", profile.Active.Games.Select(g => g.Name)));
         if (edited != editing) editor.Content = Editor(profile.Active);
         edited = editing;
         if (other) Motion.Enter(editor, 30);
     }
 
-    public static string Game(ProfileEntry p) => p.Game != null ? p.Game + ".exe" : p.IsDefault ? L.T("All other apps", "Semua aplikasi lain") : L.T("No app", "Tanpa aplikasi");
+    public static string Game(ProfileEntry p) => p.Games.Count() is > 1 and var n ? L.T($"{n} apps", $"{n} aplikasi") : p.Game != null ? p.Game + ".exe" : p.IsDefault ? L.T("All other apps", "Semua aplikasi lain") : L.T("No app", "Tanpa aplikasi");
 
     void MakeCards()
     {
@@ -226,8 +228,8 @@ sealed class ProfilesPage : IPage
         var body = Ui.Stack(
             Ui.T(L.T("This profile", "Profil ini"), 15, bold: true),
             Ui.Row(L.T("Name", "Nama"), name),
-            Ui.Row(L.T("App", "Aplikasi"), GamePicker(p)),
-            Ui.T(L.T("Pick the game itself, not its launcher. If the mode changes when it opens, some games need to be reopened; do that within a minute.", "Pilih gamenya, bukan launchernya. Kalau modenya berganti saat game dibuka, sebagian game perlu dibuka ulang; lakukan dalam satu menit."), 12.5, Theme.Muted, top: 4));
+            Ui.Row(L.T("Apps", "Aplikasi"), Games(p)),
+            Ui.T(L.T("Add as many as you like. Pick the game itself, not its launcher. If the mode changes when it opens, some games need to be reopened; do that within a minute.", "Boleh lebih dari satu. Pilih gamenya, bukan launchernya. Kalau modenya berganti saat game dibuka, sebagian game perlu dibuka ulang; lakukan dalam satu menit."), 12.5, Theme.Muted, top: 4));
         if (deleting)
             body.Children.Add(Ui.T(L.T($"Delete \"{p.Name}\"? This can't be undone.", $"Hapus \"{p.Name}\"? Ini tidak bisa dibatalkan."), fg: Theme.Warn, top: 10));
         body.Children.Add(deleting
@@ -242,37 +244,49 @@ sealed class ProfilesPage : IPage
         editor.Content = Editor(profile.Active);
     }
 
+    // Every app of the profile with a button to take it out, and a list to add one
+    WrapPanel Games(ProfileEntry p)
+    {
+        var all = new WrapPanel();
+        foreach (var g in p.Games)
+        {
+            var icon = new AppIcon(20);
+            icon.Show(Programs.Icon(g.File), false);
+            var name = Ui.T(g.Name + ".exe", 13);
+            (name.Margin, name.VerticalAlignment, name.MaxWidth) = (new Thickness(8, 0, 4, 0), VerticalAlignment.Center, 230);
+            (name.TextWrapping, name.TextTrimming) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var e in (UIElement[])[icon, name, Ui.Icon("\uE711", L.T($"Remove {g.Name}", $"Lepas {g.Name}"), () => profile.RemoveGame(p.Id, g.Name))]) row.Children.Add(e);
+            all.Children.Add(new Border { Child = row, Padding = new Thickness(10, 0, 2, 0), Margin = new Thickness(0, 0, 8, 6), BorderBrush = Theme.CardBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14) });
+        }
+        var add = GamePicker(p);
+        (add.MinWidth, add.Margin, add.VerticalAlignment) = (190, new Thickness(0, 0, 0, 6), VerticalAlignment.Center);
+        all.Children.Add(add);
+        return all;
+    }
+
     ComboBox GamePicker(ProfileEntry p)
     {
-        List<string?> games = [];
+        List<RunningProgram> offered = [];
         ComboBox box = null!;
         var filling = true;
-        box = Ui.Pick(L.T("App", "Aplikasi"), [], i =>
+        box = Ui.Pick(L.T("Add an app", "Tambah aplikasi"), [], i =>
         {
-            if (filling) return;
-            if (i < games.Count) profile.SetGame(p.Id, games[i], apps.FirstOrDefault(a => a.Is(games[i]))?.File);
-            else if (Browse() is { } file) profile.SetGame(p.Id, System.IO.Path.GetFileNameWithoutExtension(file), file);
-            else Fill([]);
+            if (filling || i == 0) return;
+            if (i <= offered.Count) profile.AddGame(p.Id, offered[i - 1].Name, offered[i - 1].File);
+            else if (Browse() is { } file) profile.AddGame(p.Id, System.IO.Path.GetFileNameWithoutExtension(file), file);
+            Fill([]); // nothing was chosen, or the app was here already
         });
 
         void Fill(IEnumerable<RunningProgram> running)
         {
             filling = true;
-            games = [null];
+            offered = [.. running.Where(r => !p.Has(r.Name))];
             box.Items.Clear();
-            box.Items.Add(L.T("No app", "Tanpa aplikasi"));
-            if (p.Game != null)
-            {
-                games.Add(p.Game);
-                box.Items.Add(p.Game + ".exe");
-            }
-            foreach (var r in running.Where(r => !string.Equals(r.Name, p.Game, StringComparison.OrdinalIgnoreCase)))
-            {
-                games.Add(r.Name);
-                box.Items.Add($"{r.Name}.exe  ({r.Title})");
-            }
+            box.Items.Add(L.T("+ Add an app", "+ Tambah aplikasi"));
+            foreach (var r in offered) box.Items.Add($"{r.Name}.exe  ({r.Title})");
             box.Items.Add(L.T("Choose a file...", "Pilih file..."));
-            box.SelectedIndex = p.Game == null ? 0 : 1;
+            box.SelectedIndex = 0;
             filling = false;
         }
         Fill([]);

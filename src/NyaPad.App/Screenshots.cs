@@ -83,7 +83,7 @@ static class Screenshots
         [Page.Profiles] = new ProfilesPage(Sample, () => { }, () => Task.FromResult(Apps)),
         [Page.Control] = new ControlPage(Sample, () => { }, () => { }),
         [Page.Setup] = new SetupPage(() => { }, _ => { }),
-        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }),
+        [Page.Settings] = new SettingsPage(new Autostart(Autostart.OpenRunKey(), "contoh"), () => "", () => { }, _ => { }, _ => { }, Sample, "", "0.1.0", 10, _ => { }, true, _ => { }),
     }, Sample, () => { }, () => { });
 
     static void Pages(string folder)
@@ -121,6 +121,9 @@ static class Screenshots
             Picture(window, Path.Combine(folder, $"kontrol-{i}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"kontrol-{i}-kecil.png"), 704, 1000);
         }
+        control.Open(ControlSection.Touchpad);
+        Sample.Change(p => p with { Touchpad = new(), Buttons = p.Buttons.With(PadInput.Touchpad, PadInput.Share) });
+        Picture(window, Path.Combine(folder, "kontrol-utuh.png"), 1124, 731);
         Sample.Change(p => p with { Touchpad = new() { Mouse = true } });
         control.Open(ControlSection.Touchpad);
         Picture(window, Path.Combine(folder, "kontrol-laptop.png"), 1124, 731);
@@ -141,8 +144,9 @@ static class Screenshots
         foreach (var (name, game) in new[] { ("Tekken 7", "TekkenGame-Win64-Shipping"), ("Sekiro", "sekiro"), ("Desktop", null) })
         {
             Sample.Add(name);
-            Sample.SetGame(Sample.Active.Id, game);
+            if (game != null) Sample.AddGame(Sample.Active.Id, game);
         }
+        foreach (var game in (string[])["ff7rebirth_", "eldenring"]) Sample.AddGame(Sample.Set.Items[1].Id, game);
         Sample.Select(Sample.Set.Items[1].Id);
         Sample.Follow(["TekkenGame-Win64-Shipping"]);
         Sample.Change(p => p with { Output = OutputMode.PlayStation });

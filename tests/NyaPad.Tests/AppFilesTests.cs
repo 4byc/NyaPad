@@ -20,6 +20,7 @@ public sealed class AppFilesTests : IDisposable
         Assert.Equal(15, AppSettings.Load(Settings).IdleMinutes);
         new AppSettings(IdleMinutes: -3).Save(Settings);
         Assert.Equal(0, AppSettings.Load(Settings).IdleMinutes);
+        Assert.True(AppSettings.Load(Settings).BatteryNotice); // also for files from before it existed
     }
 
     [Fact]
