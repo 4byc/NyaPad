@@ -59,6 +59,9 @@ sealed class HomePage : IPage
         View = Ui.Stack(header, noticeCard, players.View);
     }
 
+    /// <summary>Opens the question about swapping, for the sample pictures.</summary>
+    public void AskSample() => players.AskSample();
+
     public void Enter(int delayMs = 0)
     {
         Motion.Enter(header, -40, 0, delayMs);

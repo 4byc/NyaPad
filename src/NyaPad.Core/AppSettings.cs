@@ -7,6 +7,9 @@ public sealed record AppSettings(bool SetupDone = false, bool TrayHintShown = fa
     /// <summary>Light colors by player number, used while several play.</summary>
     public Dictionary<int, Rgb>? PlayerColors { get; init; }
 
+    /// <summary>Which player every controller is, once the user has chosen.</summary>
+    public Dictionary<string, int>? PlayerNumbers { get; init; }
+
     /// <summary>After how many unused minutes a Bluetooth controller may be switched off; 0 is never.</summary>
     public static readonly IReadOnlyList<int> IdleChoices = [0, 5, 10, 15, 30];
 

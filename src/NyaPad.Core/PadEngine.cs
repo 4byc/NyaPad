@@ -22,6 +22,7 @@ public sealed class PadEngine(
     readonly ConcurrentQueue<(Order What, uint? Pad, int Number)> orders = new();
     volatile IReadOnlyDictionary<int, Rgb> playerColors = new Dictionary<int, Rgb>();
     volatile IReadOnlyDictionary<int, Profile> playerProfiles = new Dictionary<int, Profile>();
+    volatile IReadOnlyDictionary<string, int> playerNumbers = new Dictionary<string, int>();
     volatile int watch = 1;
     long idleTicks; // 0 = never
     volatile EngineStatus status = new(EngineState.Stopped);
@@ -61,6 +62,12 @@ public sealed class PadEngine(
 
     /// <summary>Profiles of players that have their own one, by number, with their own mode. The others use <see cref="Profile"/>. Replace it as a whole.</summary>
     public IReadOnlyDictionary<int, Profile> PlayerProfiles { get => playerProfiles; set => playerProfiles = value; }
+
+    /// <summary>The remembered numbers of the controllers, by <see cref="PadInfo.Key"/>. Replace it as a whole.</summary>
+    public IReadOnlyDictionary<string, int> PlayerNumbers { get => playerNumbers; set => playerNumbers = value; }
+
+    /// <summary>The user chose other numbers. Raised on the engine thread.</summary>
+    public event Action<IReadOnlyDictionary<string, int>>? NumbersChosen;
 
     /// <summary>The player whose input, light and delay are in <see cref="Status"/>. 1 is the first connected one.</summary>
     public int Watch { get => watch; set => watch = value; }
@@ -382,6 +389,8 @@ public sealed class PadEngine(
                 return;
             }
             foreach (var l in Active()) RumbleOff(l); // that was for the player it was before
+            session.Numbers = playerNumbers = NyaPad.Core.PlayerNumbers.Remember(playerNumbers, session.Players);
+            NumbersChosen?.Invoke(playerNumbers);
             log?.Invoke($"Player {from.Number} is player {number} now");
             ShowActive();
             foreach (var l in Active()) Send(l);
@@ -396,6 +405,7 @@ public sealed class PadEngine(
         {
             try
             {
+                session.Numbers = playerNumbers;
                 session.OnConnected(pad);
             }
             catch (HideFailedException e)
@@ -406,6 +416,14 @@ public sealed class PadEngine(
             }
             pads[pad.Id] = new Live(pad, profile, clock.Elapsed);
             status = status with { Problem = lasting };
+            try
+            {
+                session.Settle(id => !pads[id].Watch.Used);
+            }
+            catch (HideFailedException e)
+            {
+                log?.Invoke($"Numbers not restored: {e}"); // everyone keeps the number they have
+            }
             ShowActive();
             log?.Invoke($"Connected: {pad.Name}, {(pad.IsBluetooth ? "Bluetooth" : "USB")}, touchpads: {pad.Touchpads}, player {session.Players.FirstOrDefault(p => p.Active == pad.Id).Number}, {pad.InstanceId}");
         };

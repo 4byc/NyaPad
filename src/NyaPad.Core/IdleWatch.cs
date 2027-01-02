@@ -16,9 +16,12 @@ public sealed class IdleWatch(TimeSpan start)
             || s.LeftTrigger > TriggerHeld || s.RightTrigger > TriggerHeld
             || Far(s.LeftX, 0, StickHeld) || Far(s.LeftY, 0, StickHeld) || Far(s.RightX, 0, StickHeld) || Far(s.RightY, 0, StickHeld);
         var moved = Far(s.LeftX, last.LeftX, Moved) || Far(s.LeftY, last.LeftY, Moved) || Far(s.RightX, last.RightX, Moved) || Far(s.RightY, last.RightY, Moved);
-        if (holds || held || moved) (used, last) = (now, s);
+        if (holds || held || moved) (used, last, Used) = (now, s, true);
         held = holds;
     }
+
+    /// <summary>Whether anything was ever pressed or moved.</summary>
+    public bool Used { get; private set; }
 
     /// <summary>Starts counting again.</summary>
     public void Use(TimeSpan now) => used = now;

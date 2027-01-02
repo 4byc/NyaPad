@@ -163,13 +163,21 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
         // Its own number, or with nobody left to play the one that is waiting: the battery ran out and another controller takes over
         var slot = slots.Find(s => s.Is(pad)) ?? (Connected.Any() ? null : slots.FirstOrDefault());
         // Hide first: a game must never see the real and the virtual controller at the same time.
-        if (ModeOf(slot?.Number ?? FreeNumber()) != OutputMode.Native) Hide(pad.InstanceId);
+        if (ModeOf(slot?.Number ?? NumberFor(pad)) != OutputMode.Native) Hide(pad.InstanceId);
         else if (hidden.Contains(pad.InstanceId)) Show(pad.InstanceId);
-        if (slot == null) slots.Insert(slots.Count(s => s.Number < FreeNumber()), slot = new Slot(FreeNumber(), pad));
+        if (slot == null)
+        {
+            var number = NumberFor(pad);
+            slots.Insert(slots.Count(s => s.Number < number), slot = new Slot(number, pad));
+        }
         slot.Connected.Add(pad);
         slot.Last = slot.Connected[0];
         EnsureVirtualPads();
     }
+
+    // The remembered one if it was left open between the others, or the first free one
+    int NumberFor(PadInfo pad) =>
+        Numbers.TryGetValue(pad.Key, out var n) && n > 0 && slots.Exists(s => s.Number > n) && !slots.Exists(s => s.Number == n) ? n : FreeNumber();
 
     int FreeNumber() => Enumerable.Range(1, slots.Count + 1).First(n => !slots.Exists(s => s.Number == n));
 
@@ -201,6 +209,20 @@ public sealed class PadSession(Func<OutputMode, IVirtualPad> createPad, IDeviceH
             slots.Remove(s);
             EnsureVirtualPads(); // one that had no place gets this one
         }
+    }
+
+    /// <summary>The number every controller had the last time the user chose, by <see cref="PadInfo.Key"/>.</summary>
+    public IReadOnlyDictionary<string, int> Numbers { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>Gives controllers their remembered numbers back. Only those that <paramref name="fresh"/> says nobody has used yet move, so nobody changes places in the middle of a game.</summary>
+    /// <exception cref="HideFailedException"/>
+    public void Settle(Func<uint, bool> fresh)
+    {
+        bool Fresh(Slot s) => s.Connected.Count > 0 && fresh(s.Connected[0].Id);
+        bool AtHome(Slot s) => Numbers.TryGetValue(s.Last.Key, out var n) && n == s.Number;
+        // Every swap brings one home for good, so this ends
+        while (slots.Find(s => Fresh(s) && !AtHome(s) && Numbers.TryGetValue(s.Last.Key, out var n) && slots.Exists(o => o.Number == n && Fresh(o) && !AtHome(o))) is { } lost)
+            Swap(lost.Number, Numbers[lost.Last.Key]);
     }
 
     /// <summary>Gives a player the number of another one, who gets this one. The virtual controllers stay, so the game notices nothing but the swap. The mode belongs to the number.</summary>

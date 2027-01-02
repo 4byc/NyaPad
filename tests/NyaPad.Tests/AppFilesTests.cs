@@ -23,6 +23,8 @@ public sealed class AppFilesTests : IDisposable
         Assert.True(AppSettings.Load(Settings).BatteryNotice); // also for files from before it existed
         new AppSettings { PlayerColors = new() { [2] = new(1, 2, 3) } }.Save(Settings);
         Assert.Equal(new Rgb(1, 2, 3), AppSettings.Load(Settings).PlayerColors![2]);
+        new AppSettings { PlayerNumbers = new() { ["x"] = 2 } }.Save(Settings);
+        Assert.Equal(2, AppSettings.Load(Settings).PlayerNumbers!["x"]);
     }
 
     [Fact]

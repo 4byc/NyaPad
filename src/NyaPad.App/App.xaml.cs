@@ -85,7 +85,12 @@ partial class App : Application
             engine?.Stop();
         };
 
-        engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write, settings.OtherPads), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes), PlayerColors = settings.PlayerColors ?? [] };
+        engine = new PadEngine(() => EngineFactory.Build(Data, Exe, log.Write, settings.OtherPads), ProcessNames, log.Write) { IdleOff = TimeSpan.FromMinutes(settings.IdleMinutes), PlayerColors = settings.PlayerColors ?? [], PlayerNumbers = settings.PlayerNumbers ?? [] };
+        engine.NumbersChosen += n => Dispatcher.BeginInvoke(() =>
+        {
+            settings = settings with { PlayerNumbers = new(n) };
+            settings.Save(SettingsFile);
+        });
         var store = new ProfileSetStore(Path.Combine(Data, "profiles.json"), Path.Combine(Data, "profil.json"));
         profile = new ProfileKeeper(store, p => engine.Profile = p, log.Write);
         profile.PlayersChanged += p => engine.PlayerProfiles = p;

@@ -56,6 +56,12 @@ static class Screenshots
             var window = Make(() => status);
             Picture(window, Path.Combine(folder, $"utama-{name}.png"), 1124, 731);
             Picture(window, Path.Combine(folder, $"utama-{name}-kecil.png"), 704, 511);
+            if (name is "dua" or "lima")
+            {
+                ((HomePage)window.PageOf(Page.Home)).AskSample();
+                Picture(window, Path.Combine(folder, $"tukar-{name}.png"), 1124, 731);
+                Picture(window, Path.Combine(folder, $"tukar-{name}-kecil.png"), 704, 511);
+            }
             if (name is not ("dualsense" or "lima" or "lain" or "menunggu")) continue;
             Sample.Editing = name == "lima" ? 4 : name == "lain" ? 2 : 1;
             window.Open(Page.Pad);

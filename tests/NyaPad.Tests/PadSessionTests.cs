@@ -377,6 +377,77 @@ public class PadSessionTests
         Assert.False(session.Swap(1, 1));
     }
 
+    void Connect(params uint[] ids)
+    {
+        foreach (var id in ids)
+        {
+            session.OnConnected(P(id));
+            session.Settle(_ => true);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 2, 3)]
+    [InlineData(1, 3, 2)]
+    [InlineData(2, 1, 3)]
+    [InlineData(2, 3, 1)]
+    [InlineData(3, 1, 2)]
+    [InlineData(3, 2, 1)]
+    public void Remembered_numbers_come_back_in_any_order(uint a, uint b, uint c)
+    {
+        session.Numbers = new Dictionary<string, int> { [P(1).Key] = 2, [P(2).Key] = 3, [P(3).Key] = 1 };
+        Connect(a, b, c);
+        Assert.Equal("1:3 2:1 3:2", Numbers);
+        Assert.Equal(3, pads.Count);
+    }
+
+    [Fact]
+    public void Alone_it_is_player_one_whatever_it_was()
+    {
+        session.Numbers = new Dictionary<string, int> { [P(1).Key] = 2 };
+        Connect(1);
+        Assert.Equal("1:1", Numbers);
+    }
+
+    [Fact]
+    public void Nobody_changes_places_while_playing()
+    {
+        session.Numbers = new Dictionary<string, int> { [P(1).Key] = 2, [P(2).Key] = 1 };
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        session.Settle(id => id == 2);
+        Assert.Equal("1:1 2:2", Numbers);
+    }
+
+    [Fact]
+    public void A_remembered_number_that_is_free_is_used_again()
+    {
+        session.Numbers = new Dictionary<string, int> { [P(1).Key] = 1, [P(2).Key] = 2, [P(3).Key] = 3 };
+        Connect(1, 2, 3);
+        session.OnDisconnected(1, default);
+        session.OnDisconnected(2, default);
+        session.Tick(TimeSpan.FromSeconds(60));
+        session.OnConnected(P(2));
+        Assert.Equal("2:2 3:3", Numbers);
+    }
+
+    [Fact]
+    public void Impossible_remembered_numbers_are_ignored()
+    {
+        session.Numbers = new Dictionary<string, int> { [P(1).Key] = 0, [P(2).Key] = -4, [P(3).Key] = 99 };
+        Connect(1, 2, 3);
+        Assert.Equal("1:1 2:2 3:3", Numbers);
+    }
+
+    [Fact]
+    public void Choosing_numbers_keeps_the_others_unless_they_clash()
+    {
+        session.OnConnected(P(1));
+        session.OnConnected(P(2));
+        var known = PlayerNumbers.Remember(new Dictionary<string, int> { ["old"] = 2, ["third"] = 3, [P(1).Key] = 5 }, session.Players);
+        Assert.Equal([(P(1).Key, 1), (P(2).Key, 2), ("third", 3)], known.Select(n => (n.Key, n.Value)).OrderBy(n => n.Value));
+    }
+
     [Fact]
     public void Xbox_mode_has_four_players_and_the_next_one_gets_a_free_place()
     {

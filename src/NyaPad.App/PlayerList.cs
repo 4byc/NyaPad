@@ -31,6 +31,9 @@ sealed class PlayerList
         View = Ui.Stack(title, tree);
     }
 
+    /// <summary>Opens the question of the first controller, for the sample pictures.</summary>
+    public void AskSample() => rows[0].Pick(1);
+
     public void Enter(int delayMs)
     {
         foreach (UIElement row in tree.Children) Motion.Enter(row, 0, 50, delayMs += 90, 0.92);
@@ -48,7 +51,7 @@ sealed class PlayerList
             tree.Children.Clear();
             foreach (var p in players)
             {
-                var row = new Row(p, [.. players.Select(o => o.Number)], p == players[^1], links);
+                var row = new Row(p, players, p == players[^1], links);
                 rows.Add(row);
                 tree.Children.Add(row.View);
             }
@@ -69,21 +72,27 @@ sealed class PlayerList
         readonly PadView drawing = new() { VerticalAlignment = VerticalAlignment.Center };
         readonly Ellipse dot = new() { Width = 16, Height = 16, StrokeThickness = 1.5, Stroke = Theme.Muted };
         readonly bool large;
+        readonly int own; // its place in the list of numbers
+        readonly TextBlock asks = Ui.T("", 15, bold: true);
+        readonly StackPanel question;
+        readonly Button yes;
+        PlayerStatus? asked; // who to swap with, while the question is open
         string chipText = "";
 
         public int Number { get; }
         public uint Pad { get; }
         public FrameworkElement View { get; }
 
-        public Row(PlayerStatus p, int[] numbers, bool last, PlayerLinks links)
+        public Row(PlayerStatus p, IReadOnlyList<PlayerStatus> players, bool last, PlayerLinks links)
         {
+            int[] numbers = [.. players.Select(o => o.Number)];
             (Number, Pad, large) = (p.Number, p.Pad.Id, numbers.Length < Small);
             name = Ui.T("", large ? 22 : 17, bold: true);
             number = Ui.Pick(L.T("Player number", "Nomor pemain"), numbers.Select(n => $"P{n}"), i =>
             {
-                if (numbers[i] != Number) links.Number(Pad, numbers[i]);
+                if (i >= 0) Ask(numbers[i] == Number ? null : players[i]);
             });
-            number.SelectedIndex = Array.IndexOf(numbers, Number);
+            own = Array.IndexOf(numbers, Number);
             (number.MinWidth, number.Width, number.VerticalAlignment, number.HorizontalAlignment) = (0, 72, VerticalAlignment.Center, HorizontalAlignment.Left);
             number.IsEnabled = numbers.Length > 1;
             number.ToolTip = number.IsEnabled ? L.T("Choose another number to swap with that player.", "Pilih nomor lain untuk bertukar dengan pemain itu.") : L.T("With two or more controllers you can swap their numbers here.", "Kalau ada dua controller atau lebih, nomornya bisa ditukar di sini.");
@@ -110,8 +119,25 @@ sealed class PlayerList
             var card = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             body = Motion.Press(new Button { Style = (Style)Application.Current.FindResource("Tile") }, hover: 1.01, whole: card);
             body.Click += (_, _) => links.Open(Number);
+            yes = Ui.Button(L.T("Swap", "Tukar"), () =>
+            {
+                var to = asked;
+                Ask(null);
+                if (to != null) links.Number(Pad, to.Number);
+            }, primary: true);
+            var no = Ui.Button(L.T("Cancel", "Batal"), Cancel);
+            question = Ui.Stack(asks, Ui.T(L.T("Profile, mode and light stay with the number. An open game notices it right away.", "Profil, mode, dan lampu tetap ikut nomornya. Game yang sedang terbuka langsung ikut berubah."), 13, Theme.Muted), Ui.Buttons(yes, no));
+            question.Margin = new Thickness(21, 0, 21, 17);
+            question.Visibility = Visibility.Collapsed;
+            question.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != System.Windows.Input.Key.Escape) return;
+                e.Handled = true;
+                Cancel();
+            };
             card.Children.Add(body);
-            card.Children.Add(content);
+            card.Children.Add(Ui.Stack(content, question));
+            number.SelectedIndex = own; // after the question, which this closes
 
             // The branch: down from the title, and across to this controller
             var all = new Grid();
@@ -127,6 +153,30 @@ sealed class PlayerList
             foreach (var e in (UIElement[])[down, across, card]) all.Children.Add(e);
             View = all;
         }
+
+        void Cancel()
+        {
+            Ask(null);
+            number.Focus();
+        }
+
+        // Nobody changes places before the user says so. Null takes the question back
+        void Ask(PlayerStatus? other)
+        {
+            asked = other;
+            question.Show(other != null);
+            if (other == null)
+            {
+                number.SelectedIndex = own;
+                return;
+            }
+            asks.Text = L.T($"Swap P{Number} {name.Text} with P{other.Number} {other.Pad.Name}?", $"Tukar P{Number} {name.Text} dengan P{other.Number} {other.Pad.Name}?");
+            AutomationProperties.SetName(yes, asks.Text);
+            if (number.IsKeyboardFocusWithin) question.Dispatcher.BeginInvoke(() => yes.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        /// <summary>Picks a number as the user would, for the sample pictures.</summary>
+        public void Pick(int index) => number.SelectedIndex = index;
 
         // One or two controllers: a big drawing that moves along, and everything else next to it
         DockPanel Large(FrameworkElement actions, FrameworkElement more, int count)

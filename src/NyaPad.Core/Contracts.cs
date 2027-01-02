@@ -5,6 +5,8 @@ public sealed record PadInfo(uint Id, string Name, string InstanceId, bool IsBlu
 {
     /// <summary>The same over USB and Bluetooth, or null if the controller doesn't tell.</summary>
     public string? Serial { get; init; }
+    /// <summary>What it is remembered by.</summary>
+    public string Key => Serial ?? InstanceId;
     public bool HasLight { get; init; } = true;
     public bool HasMotion { get; init; } = true;
     public bool HasTouchpad => Touchpads > 0;

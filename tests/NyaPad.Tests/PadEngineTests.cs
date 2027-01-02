@@ -565,6 +565,35 @@ public sealed class PadEngineTests : IDisposable
     }
 
     [Fact]
+    public void Chosen_numbers_are_told_and_come_back()
+    {
+        IReadOnlyDictionary<string, int>? chosen = null;
+        engine.NumbersChosen += n => Volatile.Write(ref chosen, n);
+        StartWithTwo();
+        engine.SetNumber(2, 1);
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref chosen) != null, 2000));
+        Assert.Equal((1, 2), (chosen!["two"], chosen["A"]));
+        engine.Stop();
+        engine.Start();
+        source.Do(s => s.Connect(Pad));
+        source.Do(s => s.Connect(Pad2));
+        Wait(s => s.Players is [{ Pad.Id: 2, Connected: true }, { Pad.Id: 1, Connected: true }]);
+    }
+
+    [Fact]
+    public void A_controller_in_use_keeps_its_number()
+    {
+        engine.PlayerNumbers = new Dictionary<string, int> { ["A"] = 2, ["two"] = 1 };
+        StartWithPad();
+        source.Do(s => s.Send(1, new PadState { Buttons = PadButtons.Cross }));
+        source.Do(s => s.Send(1, default));
+        source.Do(s => s.Connect(Pad2));
+        Wait(s => s.Players.Count == 2);
+        Thread.Sleep(60);
+        Assert.Equal([1u, 2u], engine.Status.Players.Select(p => p.Pad.Id));
+    }
+
+    [Fact]
     public void Players_can_have_their_own_light()
     {
         engine.PlayerColors = new Dictionary<int, Rgb> { [2] = new(200, 0, 0) };
